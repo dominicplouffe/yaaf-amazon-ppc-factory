@@ -22,6 +22,8 @@ from __future__ import annotations
 import csv
 import io
 import re
+import zipfile
+from datetime import datetime
 
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
@@ -331,6 +333,32 @@ def build(report: dict, reviewed: bool = False) -> bytes:
         _wrap(ws, r, 3)
     _widths(ws, [14, 50, 80])
 
+    try:
+        stamp = datetime.fromisoformat(str(win["end"])[:10])
+    except ValueError:
+        stamp = datetime(2000, 1, 1)
+    wb.properties.created = wb.properties.modified = stamp
     buf = io.BytesIO()
     wb.save(buf)
-    return buf.getvalue()
+    return _settle(buf.getvalue(), stamp)
+
+
+def _settle(raw: bytes, stamp: datetime) -> bytes:
+    """The same workbook, dated by the report's window instead of the clock: the
+    file's own timestamps and the document's, so one report always renders to
+    the same bytes."""
+    when = stamp.strftime("%Y-%m-%dT%H:%M:%SZ")
+    out = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(raw)) as src, \
+            zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as dst:
+        for item in src.infolist():
+            body = src.read(item.filename)
+            if item.filename == "docProps/core.xml":
+                body = re.sub(rb"(<dcterms:(created|modified)[^>]*>)[^<]*(</dcterms:)",
+                              lambda m: m.group(1) + when.encode() + m.group(3), body)
+            info = zipfile.ZipInfo(item.filename, date_time=(max(stamp.year, 1980), stamp.month,
+                                                             stamp.day, 0, 0, 0))
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.external_attr = item.external_attr
+            dst.writestr(info, body)
+    return out.getvalue()

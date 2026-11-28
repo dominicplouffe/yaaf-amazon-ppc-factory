@@ -259,3 +259,22 @@ def test_the_review_judges_the_playbook_too():
     crit = {k: {"verdict": "pass", "note": "checked"} for k in C.CRITERIA if k != "R11"}
     verdict = plugin.check_review(CONNECTED, _review(criteria=crit), SUBJECT)
     assert isinstance(verdict, Refuse) and "criteria.R11" in " ".join(verdict.problems)
+
+
+def test_the_workbook_is_dated_by_the_report_not_the_clock(monkeypatch):
+    """A hook reads no clock: one report renders to the same bytes whenever it
+    is rendered, and the workbook still opens."""
+    import io
+    import time as clock
+
+    from openpyxl import load_workbook
+
+    from amazon_ppc import workbook
+
+    report = json.loads(publish(GOOD).data)
+    first = workbook.build(report)
+    monkeypatch.setattr(clock, "time", lambda: 2_000_000_000.0)
+    assert workbook.build(report) == first
+    book = load_workbook(io.BytesIO(first))
+    assert "Playbook" in book.sheetnames
+    assert book.properties.modified.isoformat().startswith(report["window"]["end"])
