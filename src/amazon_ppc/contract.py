@@ -873,14 +873,16 @@ def _check_strategy(st, verdicts: dict[str, str], owner_count: int) -> list[str]
     if not isinstance(fit, str) or fit not in PB.FITS:
         out.append("playbook.strategy.fit is matches, conflicts or unknown: whether the "
                    "account is built for what the owner wants")
-    elif fit != "unknown":
+    elif fit != "unknown" or st.get("goal") not in (None, ""):
         owner = st.get("goal_owner")
         if not _text(st.get("goal"), 300) or not (
                 isinstance(owner, int) and not isinstance(owner, bool)
                 and 0 <= owner < owner_count):
-            out.append(f"playbook.strategy.fit is {fit}, so goal (≤300 chars) and goal_owner "
-                       "(the index of the owner_inputs answer that states it) are required. "
-                       "If the owner has not said what they want, fit is unknown")
+            out.append("playbook.strategy.goal (≤300 chars) is what the owner said they "
+                       "want, and goal_owner is the index of the owner_inputs answer that "
+                       f"states it: both are required when fit is {fit} or a goal is "
+                       "given. If the owner has not said what they want, give no goal and "
+                       "fit is unknown")
     if not _text(st.get("fit_why"), 400):
         out.append("playbook.strategy.fit_why is required (≤400 chars): why the strategy "
                    "matches or conflicts with the goal, or what to ask to find out")
@@ -911,8 +913,12 @@ def playbook_view(report: dict) -> dict | None:
     st = pb.get("strategy") if isinstance(pb.get("strategy"), dict) else {}
     named = [PB.BY_STRATEGY[k] for k in [st.get("primary"), *(st.get("also") or [])]
              if isinstance(k, str) and k in PB.BY_STRATEGY]
+    told = report.get("owner_inputs")
+    owner = st.get("goal_owner")
+    sourced = isinstance(owner, int) and not isinstance(owner, bool) \
+        and isinstance(told, list) and 0 <= owner < len(told)
     return {"strategies": named, "why": str(st.get("why") or "").strip(),
-            "goal": str(st.get("goal") or "").strip(),
+            "goal": str(st.get("goal") or "").strip() if sourced else "",
             "fit": st.get("fit") if st.get("fit") in PB.FITS else "unknown",
             "fit_why": str(st.get("fit_why") or "").strip(), "groups": groups}
 

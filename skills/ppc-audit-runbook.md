@@ -50,8 +50,8 @@ and timid for a vitamin with a 40% reorder rate.
 ### 2. Decide what good looks like for THIS account (`ppc-business-economics`)
 Derive the yardstick, do not borrow it:
 - first-order break-even ACoS from price, Amazon's fees and returns (product
-  cost is the owner's number — ask for it, or show the break-even across a
-  range of costs);
+  cost is not Amazon's data and is not asked for: show the break-even across a
+  range of costs, beside the ACoS target the owner gives you);
 - what a new customer is worth over time, from repeat-purchase and
   Subscribe & Save data, and the payback it implies;
 - so: the ACoS / TACoS band this account can run at, by job (defend brand,

@@ -101,7 +101,10 @@ def _leads(bundle):
 def test_the_reading_finds_what_was_planted():
     leads = _leads(_pulled())
     waste = leads["t.cut_bleeders"]
-    assert (waste["situation"], waste["suggests"]) == ("present", "missed")
+    # Negatives are not in the pull, so whether anyone cuts is unknown: the
+    # situation is reported and no verdict is suggested.
+    assert (waste["situation"], waste["in_use"], waste["suggests"]) == \
+        ("present", "unknown", None)
     assert {r["query"] for r in waste["rows"]} == {f"free widget {j}" for j in range(6)}
     harvest = leads["t.harvest"]
     assert (harvest["situation"], harvest["in_use"], harvest["suggests"]) == \
@@ -162,7 +165,7 @@ def test_spend_that_keeps_rising_while_total_sales_stand_still_is_a_missed_guard
         ("present", "no", "missed")
     held = _leads(_bundle(account_daily=daily(102)))["t.tacos_guard"]
     assert (held["in_use"], held["suggests"]) == ("yes", "unproven")
-    assert _leads(_bundle())["t.tacos_guard"]["suggests"] == "not_applicable"
+    assert _leads(_bundle())["t.tacos_guard"]["situation"] == "absent"
 
 
 def test_heroes_starved_of_spend_and_stock_running_out_are_seen():
@@ -195,8 +198,10 @@ def test_mixed_ad_groups_and_competitor_targets_are_seen():
     assert leads["t.restructure"]["suggests"] == "missed"
     assert len(leads["t.restructure"]["rows"]) == 3
     conquest = leads["t.conquest_products"]
-    assert conquest["in_use"] == "yes"
+    # Not among the pulled products is not proof it is a competitor's.
+    assert conquest["in_use"] == "unknown" and conquest["suggests"] is None
     assert [r["target"] for r in conquest["rows"]] == ['asin="B0ZZZZZZZ9"']  # not its own
+    assert "check the listed products against the catalog" in conquest["confirm"]
 
 
 def test_a_premium_on_the_weaker_placement_is_out_of_place():
@@ -248,3 +253,49 @@ def test_display_spend_shows_and_a_thin_pull_is_read_without_raising():
                                           "ad_orders": 0} for d in days]})
     result = P.read(thin)
     assert result["leads"] == [] and len(result["not_read"]) == 28
+
+
+def test_a_suggestion_is_made_only_where_both_answers_are_known():
+    for healthy in (False, True):
+        for lead in P.read(_pulled(healthy))["leads"]:
+            if "unknown" in (lead["situation"], lead["in_use"]):
+                assert lead["suggests"] is None, lead
+
+
+def test_targets_that_report_no_spend_do_not_take_the_reading_down():
+    """Clicks without a cost column: nothing to share out, and nothing raised."""
+    targets = [_target("k1", "g1", "widget", "exact", spend=0, ad_sales=0, ad_orders=0)]
+    result = P.read(_bundle(targets=targets))
+    assert "t.bid_to_target" in {x["tactic"] for x in result["not_read"]}
+    # Whatever a reader trips on, the tactic is listed as not read, never raised.
+    broken = _bundle(placements=[{"campaign_id": "1", "placement": "Top of Search",
+                                  "impressions": 1, "clicks": 1, "spend": 1, "ad_sales": 1,
+                                  "ad_orders": 1}])
+    broken["placements"][0]["placement"] = None
+    assert "t.placement" in {x["tactic"] for x in P.read(broken)["not_read"]}
+
+
+def test_a_dead_listing_nobody_advertises_is_not_a_missed_guard():
+    products = [{"asin": "B0AAAAAAA1", "stock": 0, "buy_box_pct": 0, "spend": 0,
+                 "total_units": 0},
+                {"asin": "B0AAAAAAA2", "stock": 900, "buy_box_pct": 99, "spend": 500,
+                 "total_units": 300}]
+    leads = _leads(_bundle(products=products))
+    assert leads["t.stock_guard"]["situation"] == "absent"
+    assert leads["t.buybox_guard"]["situation"] == "absent"
+    products[1].update(stock=20, buy_box_pct=60)
+    leads = _leads(_bundle(products=products))
+    assert leads["t.stock_guard"]["situation"] == "present"
+    assert leads["t.buybox_guard"]["rows"][0]["asin"] == "B0AAAAAAA2"
+
+
+def test_harvesting_is_unknown_when_the_pull_cannot_show_an_exact_keyword():
+    term = {"query": "blue widget", "campaign_id": "1", "ad_group_id": "g1",
+            "impressions": 9000, "clicks": 80, "spend": 60, "ad_sales": 500, "ad_orders": 12}
+    lead = _leads(_bundle(search_terms=[term]))["t.harvest"]
+    assert (lead["situation"], lead["in_use"], lead["suggests"]) == ("present", "unknown", None)
+    known = _leads(_bundle(search_terms=[{**term, "match_type": "broad"}]))["t.harvest"]
+    assert (known["in_use"], known["suggests"]) == ("no", "missed")
+    kept = _leads(_bundle(search_terms=[term], targets=[
+        _target("k1", "g1", "red widget", "exact")]))["t.harvest"]
+    assert (kept["in_use"], kept["suggests"]) == ("yes", "unproven")

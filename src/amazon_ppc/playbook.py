@@ -389,6 +389,10 @@ KEYWORD_MATCHES = ("exact", "phrase", "broad")
 
 def _lead(tactic: str, *, situation: str, in_use: str, evidence: str, confirm: str,
           tables, suggests: str | None = None, rows=None) -> dict:
+    # A verdict is two answers. Where the pull leaves either unknown, the
+    # platform suggests none, whatever the reader thought likely.
+    if "unknown" in (situation, in_use):
+        suggests = None
     return {"tactic": tactic, "title": BY_TACTIC[tactic].title, "situation": situation,
             "in_use": in_use, "suggests": suggests, "evidence": evidence, "confirm": confirm,
             "fields": sorted({f for t in tables for f in D.SOURCE_FIELDS[t]}),
@@ -438,6 +442,8 @@ def _bid_to_target(ctx: K.Context):
     if not judged:
         return None
     total = sum(t["spend"] for t in judged)
+    if total <= 0:
+        return None
     hot, near = [], 0.0
     for t in judged:
         a = K._acos(t["spend"], t["ad_sales"])
@@ -478,11 +484,17 @@ def _harvest(ctx: K.Context):
             cell = exact[K._norm(r["query"])]
             for k in cell:
                 cell[k] += r[k]
-    done = [q for q, v in exact.items() if v["ad_orders"] >= 2]
+    done = {q for q, v in exact.items() if v["ad_orders"] >= 2}
+    targets = ctx.bundle.get("targets")
+    done |= {K._norm(t["text"]) for t in targets or []
+             if (t["match_type"] or "").lower() == "exact" and t["ad_orders"] >= 2}
+    # Without a match type on any search term, and without the keyword list,
+    # the pull cannot tell an exact keyword from any other.
+    shown = targets is not None or any(r.get("match_type") for r in terms)
     sales = sum(x["sales"] for x in todo)
     return _lead(
         "t.harvest", situation="present" if todo else "absent",
-        in_use="yes" if done else "no",
+        in_use="yes" if done else "no" if shown else "unknown",
         suggests=("unproven" if done else "missed") if todo else
                  "unproven" if done else "not_applicable",
         evidence=(f"{K._n(len(done), 'converting search term')} already "
@@ -656,13 +668,17 @@ def _conquest_products(ctx: K.Context):
     spend = sum(x["spend"] for x in rows)
     sales = sum(x["sales"] for x in rows)
     return _lead(
-        "t.conquest_products", situation="unknown", in_use="yes" if rows else "no",
-        evidence=(f"{K._n(len(rows), 'product target')} on products the account does not "
-                  f"sell spent {K._money(spend)} for {K._money(sales)} in sales "
-                  f"({K._pct(K._acos(spend, sales))} ACoS) over {ctx.days} days."
+        "t.conquest_products", situation="unknown", in_use="unknown" if rows else "no",
+        evidence=(f"{K._n(len(rows), 'product target')} on products that are not among the "
+                  f"{len(own):,} in the pull spent {K._money(spend)} for {K._money(sales)} "
+                  f"in sales ({K._pct(K._acos(spend, sales))} ACoS) over {ctx.days} days."
                   if rows else
-                  "No product target in the pull is on a product the account does not sell."),
-        confirm="Whether a targeted product is weaker (higher price, lower rating) is in "
+                  f"Every product target in the pull is on one of the {len(own):,} products "
+                  "the account sells."),
+        confirm="The pull holds only products with activity in the window, so a product "
+                "missing from it (no sales, a parent of variations) may still be the "
+                "brand's own: check the listed products against the catalog before "
+                "calling this conquest. Whether a targeted product is weaker (higher price, lower rating) is in "
                 "the catalog and offers data, not here. Judge the ACoS against what "
                 "acquisition can afford, not the account's average.",
         tables=("targets", "products"), rows=sorted(rows, key=lambda x: -x["spend"]))
@@ -673,7 +689,10 @@ def _retail(ctx: K.Context) -> list[dict]:
     if not products:
         return []
     out = []
-    stocked = [p for p in products if p.get("stock") is not None]
+    # The guards are about advertised products: a discontinued listing with no
+    # stock and no spend is nobody's missed tactic.
+    advertised = [p for p in products if (p.get("spend") or 0) > 0]
+    stocked = [p for p in advertised if p.get("stock") is not None]
     if stocked:
         low = []
         for p in stocked:
@@ -688,7 +707,7 @@ def _retail(ctx: K.Context) -> list[dict]:
         out.append(_lead(
             "t.stock_guard", situation="present" if low else "absent", in_use="unknown",
             suggests=None if low else "not_applicable",
-            evidence=(f"{K._n(len(low), 'product')} of {len(stocked)} "
+            evidence=(f"{K._n(len(low), 'advertised product')} of {len(stocked)} "
                       f"{'has' if len(low) == 1 else 'have'} under {LOW_COVER_DAYS} days of "
                       f"stock at the window's rate of sale; they took {K._money(spend)} of "
                       f"ad spend over {ctx.days} days."),
@@ -696,7 +715,7 @@ def _retail(ctx: K.Context) -> list[dict]:
                     "these products and see whether it fell as cover fell. Ads still "
                     "serving on a product that is out is the tactic missed.",
             tables=("products",), rows=sorted(low, key=lambda x: -x["spend"])))
-    boxed = [p for p in products if p.get("buy_box_pct") is not None]
+    boxed = [p for p in advertised if p.get("buy_box_pct") is not None]
     if boxed:
         lost = [{"asin": p["asin"], "title": (p.get("title") or "")[:80],
                  "buy_box_pct": round(p["buy_box_pct"], 1),
@@ -706,7 +725,8 @@ def _retail(ctx: K.Context) -> list[dict]:
         out.append(_lead(
             "t.buybox_guard", situation="present" if lost else "absent", in_use="unknown",
             suggests=None if lost else "not_applicable",
-            evidence=(f"{K._n(len(lost), 'product')} of {len(boxed)} held the Buy Box under "
+            evidence=(f"{K._n(len(lost), 'advertised product')} of {len(boxed)} held the "
+                      "Buy Box under "
                       f"{MIN_BUY_BOX}% of the time and took {K._money(spend)} of ad spend "
                       f"over {ctx.days} days."),
             confirm="Sponsored Products stop serving by themselves when the featured offer "
@@ -866,7 +886,10 @@ def read(bundle: dict) -> dict:
     ctx = K.Context(bundle)
     leads: list[dict] = []
     for reader in READERS:
-        found = reader(ctx)
+        try:
+            found = reader(ctx)
+        except (ArithmeticError, AttributeError, KeyError, TypeError, ValueError):
+            continue  # this pull cannot be read for it: it is listed as not read
         leads += found if isinstance(found, list) else [found] if found else []
     seen = {lead["tactic"] for lead in leads}
     return {"leads": leads,

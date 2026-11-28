@@ -8,6 +8,7 @@ the connected data can reach) and the review's rubric.
 
 import copy
 import json
+import re
 from dataclasses import replace
 from pathlib import Path
 
@@ -203,6 +204,9 @@ def test_the_fit_with_the_owners_goal_needs_the_owners_own_answer():
     _refused(report, "goal_owner", "fit is unknown")
     report["playbook"]["strategy"].update(fit="unknown", goal="", goal_owner=None)
     assert isinstance(publish(report), Accept)
+    # The attack: a goal nobody stated, printed as the owner's own words.
+    report["playbook"]["strategy"]["goal"] = "Sell the company next year."
+    _refused(report, "goal_owner", "give no goal")
 
 
 def test_a_tactic_the_data_cannot_reach_is_said_by_the_platform_and_no_one_else():
@@ -262,11 +266,12 @@ def test_the_review_judges_the_playbook_too():
     assert isinstance(verdict, Refuse) and "criteria.R11" in " ".join(verdict.problems)
 
 
-def test_the_workbook_is_dated_by_the_report_not_the_clock(monkeypatch):
-    """A hook reads no clock: one report renders to the same bytes whenever it
-    is rendered, and the workbook still opens."""
+def test_the_workbook_is_dated_by_the_report_not_the_clock():
+    """A hook reads no clock: every date the file carries, in its archive and
+    in its document properties, is the end of the report's window, so one
+    report renders to the same bytes whenever it is rendered."""
     import io
-    import time as clock
+    import zipfile
 
     from openpyxl import load_workbook
 
@@ -274,7 +279,13 @@ def test_the_workbook_is_dated_by_the_report_not_the_clock(monkeypatch):
 
     report = json.loads(publish(GOOD).data)
     first = workbook.build(report)
-    monkeypatch.setattr(clock, "time", lambda: 2_000_000_000.0)
+    end = report["window"]["end"]
+    year, month, day = (int(x) for x in end.split("-"))
+    with zipfile.ZipFile(io.BytesIO(first)) as archive:
+        assert {i.date_time for i in archive.infolist()} == {(year, month, day, 0, 0, 0)}
+        core = archive.read("docProps/core.xml").decode()
+    stamps = re.findall(r"<dcterms:(?:created|modified)[^>]*>([^<]*)<", core)
+    assert stamps == [f"{end}T00:00:00Z"] * 2, stamps
     assert workbook.build(report) == first
     book = load_workbook(io.BytesIO(first))
     assert "Playbook" in book.sheetnames
@@ -299,3 +310,15 @@ def test_the_owners_worry_is_answered_from_the_data_or_not_at_all():
     page = {p.name: p.body for p in plugin.render(CONNECTED, subject, True)}[C.REPORT_MD].decode()
     assert "You told us what worries you most:** Whether the money" in page
     assert "What the data says:** It is not." in page
+
+
+def test_the_deck_says_how_many_tactics_it_left_for_the_workbook():
+    report = copy.deepcopy(GOOD)
+    for key in ("t.restructure", "t.daypart", "t.hero_focus"):  # five missed in all
+        _tactic(report, key).update(verdict="missed", claims=["C7"])
+    accepted = publish(report)
+    assert isinstance(accepted, Accept), accepted
+    subject = ArtifactBody(ArtifactMeta(C.REPORT, 1, "a" * 64, 10, "s1", "r1"), accepted.data)
+    deck = {p.name: p.body for p in plugin.render(CONNECTED, subject, True)}[C.REPORT_DECK]
+    assert deck.count(b"<strong>Missing:") == 3
+    assert b"2 more of these are in the workbook" in deck

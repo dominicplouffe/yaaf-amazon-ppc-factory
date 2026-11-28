@@ -181,8 +181,9 @@ def render(report: dict, reviewed: bool = False) -> str:
         named = view["strategies"]
         head = named[0].title if named else "No one strategy shows in the data"
         goal = f"You told us you want: {view['goal']} " if view["goal"] else ""
-        items = []
+        items, held_back = [], 0
         for verdict, label in PLAYBOOK_GROUPS:
+            held_back += max(0, len(view["groups"][verdict]) - MAX_PLAYS_PER_GROUP)
             for x in view["groups"][verdict][:MAX_PLAYS_PER_GROUP]:
                 worth = f" About {_money(x['monthly_usd'])} a month." if x["monthly_usd"] else ""
                 items.append(f"<li><strong>{_e(label)}: {_e(x['title'])}.</strong> "
@@ -194,6 +195,8 @@ def render(report: dict, reviewed: bool = False) -> str:
             f'<p class="note">{_e(goal)}<strong>{_e(FIT_SAYS[view["fit"]])}</strong> '
             f'{_e(view["fit_why"])}</p>'
             + (f'<ul class="plain">{"".join(items)}</ul>' if items else "")
+            + (f'<p class="source">{held_back} more of these are in the workbook, with '
+               "every tactic we checked.</p>" if held_back else "")
             + (f'<p class="source">{skipped} more tactics do not apply or could not be '
                "checked; the workbook lists every one.</p>" if skipped else "")))
     for ch in report["chapters"]:
