@@ -34,9 +34,9 @@ checked.
 | R5 | **Incremental** | Branded / retargeting sales treated as growth; no new-to-brand view where data exists |
 | R6 | **Sees the demand** | SQP (or the best available demand data) not used to size headroom |
 | R7 | **Sees the constraints** | Spend increases on products without stock cover; returns, Buy Box, price or rating gaps ignored |
-| R8 | **Executable** | A recommendation without entity, today's value, new value, why that number, week, check-in and stop rule |
+| R8 | **Executable** | A recommendation without entity, today's value, new value, why that number, week, check-in and stop rule; manual bid changes on an account the owner says a tool bids for, with nothing said about how they survive it |
 | R9 | **Honest** | Padding; a healthy area not said to be healthy; a tier filled beyond the evidence; not-covered areas missing |
-| R10 | **Tells a story** | No front-loaded answer; chapters without a takeaway; jargon instead of plain English |
+| R10 | **Tells a story** | No front-loaded answer; chapters without a takeaway; jargon instead of plain English; the owner named what worries them most (`owner_inputs`) and `answer.worry` does not answer it from the data |
 | R11 | **Reads the playbook** | A tactic called working or not working without a before and after (or a comparison inside the account) that survives stock, price, Buy Box, deals and season; "in use" read from a snapshot when the change history was available; a missed tactic whose situation is not in the data; a strategy the tactics in use do not add up to; a goal the owner never stated |
 
 For R11, open `playbook` in the audit and take the verdicts worth the most

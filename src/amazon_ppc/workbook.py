@@ -29,7 +29,13 @@ from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
-from amazon_ppc.contract import AMAZON_ACTIONS, FIT_SAYS, claims_by_id, playbook_view
+from amazon_ppc.contract import (
+    AMAZON_ACTIONS,
+    FIT_SAYS,
+    claims_by_id,
+    owner_worry,
+    playbook_view,
+)
 from amazon_ppc.playbook import GROUPS as PLAYBOOK_GROUPS
 
 FONT = "Arial"
@@ -174,6 +180,12 @@ def build(report: dict, reviewed: bool = False) -> bytes:
     r = _title(ws, "Amazon advertising audit", sub, reviewed)
     ws.cell(row=r, column=1, value=report["answer"]["headline"]).font = _font(bold=True)
     ws.cell(row=r + 1, column=1, value="More money: " + report["answer"]["scale"]).font = _font()
+    worry = owner_worry(report)
+    if worry:
+        ws.cell(row=r + 2, column=1, value=(
+            f"You told us what worries you most: {worry['said']} What the data says: "
+            f"{worry['response']}")).font = _font()
+        r += 1
     r += 3
     _header(ws, r, ["Campaign job", "ACoS today (%)", "Affordable (%)", "How we know"])
     for b in report["economics"]["bands"]:

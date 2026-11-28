@@ -65,6 +65,15 @@ sit near one ACoS may have been bid there, or may have landed there. Decide
 Older than the change history, and with no state to show it? Then say so:
 `unproven`, with what would settle it.
 
+**Ask whether a tool or an agency changes bids and budgets automatically**
+(`ppc-audit-runbook`, question 4). The change history does not say who made a
+change. Hundreds of small bid moves every day are a rule running, not a
+manager's judgement: the tactic in use is then whatever the rule does, and the
+question for its verdict is whether that rule's results pay, not whether each
+move was wise. Say in the tactic's `why` when a verdict is about a tool's
+behaviour. If the owner has not answered, read the rhythm of the changes
+(same hour every day, every target at once) and say it is your reading.
+
 ## "Working" needs a before and after
 
 `working` and `not_working` are the two verdicts the platform will not take on

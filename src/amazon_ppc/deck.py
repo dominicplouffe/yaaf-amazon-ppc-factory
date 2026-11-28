@@ -28,7 +28,13 @@ from __future__ import annotations
 import html
 from datetime import date
 
-from amazon_ppc.contract import CRITERIA_TITLES, FIT_SAYS, claims_by_id, playbook_view
+from amazon_ppc.contract import (
+    CRITERIA_TITLES,
+    FIT_SAYS,
+    claims_by_id,
+    owner_worry,
+    playbook_view,
+)
 from amazon_ppc.playbook import GROUPS as PLAYBOOK_GROUPS
 
 #: Rows of proof shown on a slide; the workbook carries all of them.
@@ -144,10 +150,14 @@ def render(report: dict, reviewed: bool = False) -> str:
         f'<p class="lede">{_e(a["headline"])}</p>{draft}<p class="source">{_e(src)}</p>',
         "cover"))
     top = "".join(_claim_li(by[c]) for c in a["top"])
+    worry = owner_worry(report)
     slides.append(_slide(
         f'<p class="kicker">The short version</p><h2>What is worth the most</h2>'
         f'<ul class="claims">{top}</ul>'
         f'<p class="note"><strong>More money:</strong> {_e(a["scale"])}</p>'
+        + (f'<p class="note"><strong>You told us what worries you most:</strong> '
+           f'{_e(worry["said"])} <strong>What the data says:</strong> '
+           f'{_e(worry["response"])}</p>' if worry else "") +
         f'<p class="source">{_e(src)}</p>'))
     biz = report["business"]
     biz_claims = "".join(_claim_li(by[c]) for c in biz.get("claims") or [] if c in by)

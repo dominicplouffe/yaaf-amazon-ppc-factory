@@ -401,6 +401,19 @@ def check_report(raw: bytes | str, offered: set[str], *, receipts=None,
         refs(top, "answer.top")
         if not _text(answer.get("scale"), 400):
             problems.append("answer.scale is required: the scale answer in one line")
+        worry = answer.get("worry")
+        if worry is not None:
+            asked = worry.get("owner") if isinstance(worry, dict) else None
+            told = report.get("owner_inputs")
+            if not (isinstance(asked, int) and not isinstance(asked, bool)
+                    and isinstance(told, list) and 0 <= asked < len(told)) or \
+                    not _text(worry.get("response"), 400) or not _ids(worry.get("claims")):
+                problems.append("answer.worry answers what the owner said worries them most: "
+                                "{owner: the index of that owner_inputs answer, response "
+                                "(≤400 chars): what the data says about it, claims: the "
+                                "claims that show it}. Leave it out if they named none")
+            else:
+                refs(worry.get("claims"), "answer.worry")
 
     business = report.get("business")
     if not isinstance(business, dict) or not _text(business.get("portrait"), 1500):
@@ -1012,6 +1025,17 @@ DRAFT = ("**Draft — not yet reviewed.** A separate reviewer has not yet re-der
          "numbers and graded this audit; treat every figure as provisional.")
 
 
+def owner_worry(report: dict) -> dict | None:
+    """What the owner said worries them most, and the audit's direct answer."""
+    worry = (report.get("answer") or {}).get("worry")
+    told = report.get("owner_inputs") or []
+    if not isinstance(worry, dict) or not isinstance(worry.get("owner"), int) \
+            or not 0 <= worry["owner"] < len(told):
+        return None
+    return {"said": str(told[worry["owner"]].get("answer") or "").strip(),
+            "response": str(worry.get("response") or "").strip()}
+
+
 def claims_by_id(report: dict) -> dict:
     return {c["id"]: c for c in report.get("claims") or []}
 
@@ -1034,6 +1058,10 @@ def render(report: dict, reviewed: bool = False) -> str:
                    + (f" — about {_money(c['monthly_usd'])} a month"
                       if _number(c.get("monthly_usd")) else ""))
     out += ["", f"**More money:** {a['scale']}", ""]
+    worry = owner_worry(report)
+    if worry:
+        out += [f"**You told us what worries you most:** {worry['said']}",
+                f"**What the data says:** {worry['response']}", ""]
     out += ["## Your business", "", report["business"]["portrait"].strip(), ""]
     econ = report["economics"]
     out += ["## What you can afford to pay for a sale", "",
@@ -1120,7 +1148,9 @@ def _contract() -> str:
     return "\n".join([
         '{"account", "marketplace", "account_type": "seller"|"vendor", '
         '"window": {"start": "YYYY-MM-DD", "end": "YYYY-MM-DD"},',
-        ' "answer": {"headline", "top": [1-3 claim ids], "scale": "one line"},',
+        ' "answer": {"headline", "top": [1-3 claim ids], "scale": "one line", "worry": '
+        '{"owner": <owner_inputs index>, "response", "claims": [...]} (when the owner '
+        'named what worries them most: answer it directly)},',
         ' "business": {"portrait", "claims": [...]},',
         ' "economics": {"bands": [{"job": "all"|"defend"|"acquire"|"conquest"|"launch", '
         '"today_acos": %, "affordable_acos": % or [low, high], "basis"}], "claims": [...], '

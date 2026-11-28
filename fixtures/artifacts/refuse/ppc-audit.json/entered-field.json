@@ -11,7 +11,15 @@
   "top": [
    "C3"
   ],
-  "scale": "About $1,800 more a month fits."
+  "scale": "About $1,800 more a month fits.",
+  "worry": {
+   "owner": 1,
+   "response": "It is not. Wasted clicks are 0.7% of spend, down from 4.1%. The money you are losing is the sales two of your best campaigns miss after 14:00.",
+   "claims": [
+    "C6",
+    "C8"
+   ]
+  }
  },
  "business": {
   "portrait": "Vitamins, $30 average, 41% of buyers reorder.",
@@ -358,6 +366,10 @@
   {
    "question": "What are you optimising for this year?",
    "answer": "Growth in new customers, at break-even on the first order."
+  },
+  {
+   "question": "What is the one thing about the account that worries you most?",
+   "answer": "Whether the money on our main campaigns is being wasted."
   }
  ],
  "playbook": {

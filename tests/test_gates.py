@@ -198,7 +198,8 @@ def test_a_strategy_is_read_from_the_tactics_in_use_not_asserted():
 
 def test_the_fit_with_the_owners_goal_needs_the_owners_own_answer():
     report = copy.deepcopy(GOOD)
-    report["owner_inputs"] = []
+    report["owner_inputs"] = []  # the owner answered nothing: no goal, no worry
+    del report["answer"]["worry"]
     _refused(report, "goal_owner", "fit is unknown")
     report["playbook"]["strategy"].update(fit="unknown", goal="", goal_owner=None)
     assert isinstance(publish(report), Accept)
@@ -278,3 +279,23 @@ def test_the_workbook_is_dated_by_the_report_not_the_clock(monkeypatch):
     book = load_workbook(io.BytesIO(first))
     assert "Playbook" in book.sheetnames
     assert book.properties.modified.isoformat().startswith(report["window"]["end"])
+
+
+def test_the_owners_worry_is_answered_from_the_data_or_not_at_all():
+    """The attack: reassure the owner about what worries them with no claim behind it."""
+    for change in ({"claims": []}, {"claims": ["C99"]}, {"owner": 7}, {"response": ""}):
+        report = copy.deepcopy(GOOD)
+        report["answer"]["worry"].update(change)
+        _refused(report, "answer.worry")
+    report = copy.deepcopy(GOOD)
+    report["answer"]["worry"] = "it is fine"
+    _refused(report, "answer.worry")
+    # An owner who named no worry is not owed one.
+    del report["answer"]["worry"]
+    accepted = publish(report)
+    assert isinstance(accepted, Accept)
+    subject = ArtifactBody(ArtifactMeta(C.REPORT, 1, "a" * 64, 10, "s1", "r1"),
+                           publish(GOOD).data)
+    page = {p.name: p.body for p in plugin.render(CONNECTED, subject, True)}[C.REPORT_MD].decode()
+    assert "You told us what worries you most:** Whether the money" in page
+    assert "What the data says:** It is not." in page

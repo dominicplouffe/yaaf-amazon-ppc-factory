@@ -114,10 +114,31 @@ rubric. The audit stays a draft until it passes.
 
 ## Questions only the owner can answer
 
-Some things are not in any data source: product cost, what they are optimising
-for (growth, profit, rank, a sale of the business — the playbook's `fit`
-cannot be answered without it), launches or price changes
-coming, inventory on the water, what they have already tried. Ask the chairman
+Some things are not in any data source. Ask these five, and only these unless
+the account plainly needs another in place of one. Each takes the owner a few
+seconds to answer, and each changes what the audit says:
+
+1. **What ACoS (or TACoS) are you aiming for?** The goal the account is judged
+   against. Set it beside the break-even you derive from Amazon's fees: "your
+   25% target is tighter than this product needs" is a finding.
+2. **What are you optimising for: growth, profit, rank, or a sale of the
+   business?** The playbook's `fit` cannot be answered without it.
+3. **Are any launches or price changes coming?** They change which products
+   more spend should go to, and what a recent swing means.
+4. **Is a tool or an agency changing bids and budgets automatically?** Amazon's
+   change history says what changed, not who or what changed it. The answer
+   decides how you read every pattern of bid moves, and what the plan may ask
+   for (see `ppc-playbook` and `ppc-execution-plan`).
+5. **What is the one thing about the account that worries you most?** Answer
+   it directly in `answer.worry`, from the data, whatever the answer is. It
+   does not reorder the findings: those stay ranked by money.
+
+Do not ask for product cost (it is hard to answer, and the audit ends up
+turning on it: show break-even across a range instead), for stock or inbound
+inventory (read it from the inventory data), or for what has been tried before
+(nobody can list it; the change history shows the last 90 days).
+
+Ask the chairman
 early, in one message, with `ask_chairman`: at most five questions, each with
 why it changes the answer and what you will assume if he does not reply. Then
 keep working; never stall on an answer. Every owner-supplied number is labelled
@@ -125,8 +146,8 @@ as his in the report (`owner_inputs`), and every assumption is listed.
 
 Never use a value somebody typed into an advertising platform (a target ACoS,
 a max ACoS, a tag, a bid rule, a cost field). Nobody can say what it was set
-for. The owner telling you his product cost in answer to your question is
-different: it is his statement, labelled as such.
+for. The owner telling you their ACoS target in answer to your question is
+different: it is their statement, labelled as such.
 
 ## How the crew divides the work
 
