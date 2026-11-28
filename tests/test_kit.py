@@ -10,7 +10,7 @@ import pytest
 
 
 def test_zero_orders_is_evidence_only_after_enough_clicks():
-    from yaaf_amazon_ppc import kit
+    from amazon_ppc import ppckit as kit
 
     assert kit.zero_order_probability(10, 0.10) == pytest.approx(0.3487, abs=1e-3)
     assert kit.zero_order_probability(30, 0.10) == pytest.approx(0.0424, abs=1e-3)
@@ -19,7 +19,7 @@ def test_zero_orders_is_evidence_only_after_enough_clicks():
 
 
 def test_a_real_drop_is_told_from_a_quiet_month():
-    from yaaf_amazon_ppc import kit
+    from amazon_ppc import ppckit as kit
 
     real = kit.rate_change(30, 200, 2, 180)       # 15% → 1.1%
     assert real["significant"] and real["p_value"] < 0.001
@@ -28,7 +28,7 @@ def test_a_real_drop_is_told_from_a_quiet_month():
 
 
 def test_small_samples_are_shrunk_and_given_an_interval():
-    from yaaf_amazon_ppc import kit
+    from amazon_ppc import ppckit as kit
 
     assert kit.shrunk_rate(3, 12, prior_rate=0.10, prior_strength=20) == pytest.approx(5 / 32)
     lo, hi = kit.beta_interval(3, 12)
@@ -38,7 +38,7 @@ def test_small_samples_are_shrunk_and_given_an_interval():
 
 
 def test_lifetime_value_can_carry_acquisition_past_first_order_break_even():
-    from yaaf_amazon_ppc import kit
+    from amazon_ppc import ppckit as kit
 
     first = kit.first_order_break_even(30, 4.5, 5.2, product_cost=6.0)
     assert first["break_even_acos"] == pytest.approx((30 - 4.5 - 5.2 - 6.0) / 30, abs=1e-3)
@@ -54,7 +54,7 @@ def test_lifetime_value_can_carry_acquisition_past_first_order_break_even():
 
 
 def test_bid_and_budget_math():
-    from yaaf_amazon_ppc import kit
+    from amazon_ppc import ppckit as kit
 
     assert kit.target_bid(34, 0.15, 0.28) == 1.43
     assert kit.budget_for_full_day(150, 14.2) == pytest.approx(253.52)
@@ -76,7 +76,7 @@ BASE = {"spend": 30_000, "ad_sales": 100_000, "total_sales": 300_000, "ad_orders
 
 
 def test_the_forecast_never_runs_hotter_than_todays_acos():
-    from yaaf_amazon_ppc import forecast
+    from amazon_ppc import forecast
 
     out = forecast.allocate([_pool(), _pool(name="q", kind="budget_capped",
                                             serving_hours=12, impression_share=None)],
@@ -95,7 +95,7 @@ def test_the_forecast_never_runs_hotter_than_todays_acos():
 
 
 def test_the_forecast_never_fills_past_the_evidence():
-    from yaaf_amazon_ppc import forecast
+    from amazon_ppc import forecast
 
     out = forecast.allocate([_pool(window_spend=500, window_sales=5_000)], BASE, 30)
     top = out["tiers"][-1]
@@ -111,7 +111,7 @@ def test_the_forecast_never_fills_past_the_evidence():
 def test_the_curve_is_fitted_from_history_and_shrunk_when_thin():
     import random
 
-    from yaaf_amazon_ppc import forecast
+    from amazon_ppc import forecast
 
     rng = random.Random(7)
     true_b = 0.45
@@ -131,7 +131,7 @@ def test_the_curve_is_fitted_from_history_and_shrunk_when_thin():
 
 
 def test_branded_traffic_counts_little_toward_tacos():
-    from yaaf_amazon_ppc import forecast
+    from amazon_ppc import forecast
 
     # A cheap pool on an account with room under its TACOS, so both can fit some.
     base = {**BASE, "total_sales": 150_000}

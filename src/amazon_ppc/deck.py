@@ -26,7 +26,7 @@ from __future__ import annotations
 import html
 from datetime import date
 
-from yaaf_amazon_ppc.contract import CRITERIA_TITLES, claims_by_id
+from amazon_ppc.contract import CRITERIA_TITLES, claims_by_id
 
 #: Rows of proof shown on a slide; the workbook carries all of them.
 PROOF_ROWS = 10

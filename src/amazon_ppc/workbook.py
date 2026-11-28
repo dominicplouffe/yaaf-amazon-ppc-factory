@@ -25,7 +25,7 @@ from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
-from yaaf_amazon_ppc.contract import AMAZON_ACTIONS, claims_by_id
+from amazon_ppc.contract import AMAZON_ACTIONS, claims_by_id
 
 FONT = "Arial"
 INK = "18202B"

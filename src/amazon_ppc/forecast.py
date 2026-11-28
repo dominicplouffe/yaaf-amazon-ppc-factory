@@ -1,13 +1,13 @@
 """The scale forecast, as the platform imports it.
 
-The arithmetic lives in `yaaf_amazon_ppc.kit` — one file the sandbox gets verbatim as
+The arithmetic lives in `amazon_ppc.ppckit` — one file the sandbox gets verbatim as
 `ppckit.py` — so an analyst's script, the reviewer's re-run and the platform
 compute the same curve. See the kit for the model, its priors and ceilings.
 """
 
 from __future__ import annotations
 
-from yaaf_amazon_ppc.kit import (  # noqa: F401 — the platform's names for the kit's forecast
+from amazon_ppc.ppckit import (  # noqa: F401 — the platform's names for the kit's forecast
     IMPRESSION_SHARE_CAP,
     INCREMENTALITY,
     KINDS,

@@ -49,10 +49,10 @@ python -m yaaf_plugin_api check . --full    # the suite yaaf runs at install
 | Path | What it is |
 |---|---|
 | `yaaf-plugin.toml` | The manifest: the kind, its modes (audit open; operate declared, closed), every capability |
-| `src/yaaf_amazon_ppc/__init__.py` | The plugin's hooks |
-| `src/yaaf_amazon_ppc/contract.py` | The report's contract and its rendering |
-| `src/yaaf_amazon_ppc/kit.py` | The arithmetic every seat imports (standard library only) |
-| `src/yaaf_amazon_ppc/adapters/qore.py` | The one place that knows a vendor's tool names |
+| `src/amazon_ppc/__init__.py` | The plugin's hooks |
+| `src/amazon_ppc/contract.py` | The report's contract and its rendering |
+| `src/amazon_ppc/ppckit.py` | The arithmetic every seat imports (standard library only) |
+| `src/amazon_ppc/adapters/qore.py` | The one place that knows a vendor's tool names |
 | `skills/` | The playbook, handed to every seat |
 | `roles/`, `crews/` | The PPC Lead and Reviewer, and the crew an audit starts with |
 | `fixtures/` | What the conformance suite asks with: a recorded Qore account, a good report and careless ones, reviews |

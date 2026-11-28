@@ -23,7 +23,7 @@ references; load the one a phase points to when you reach it.
 2. **Name the data that answers it** and pull it with `data_fetch` to disk
    (`ppc-data-sources`). Every pull gets a receipt; you will cite it.
 3. **Compute with code**, never by reading rows. Use `ppckit.py` (call
-   `ppc_kit` once to place it in your workspace) for statistics, economics,
+   `plugin_file(name="kit")` once to place it in your workspace) for statistics, economics,
    bids and forecasts so every seat computes the same way. Keep each script in
    `analysis/` — the reviewer re-runs it.
 4. **Attack it.** Before you believe a result, run the checks in

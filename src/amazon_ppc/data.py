@@ -1,8 +1,8 @@
 """The account as the platform pulled it: one shape, whatever server it came from.
 
-An adapter (`yaaf_amazon_ppc.adapters`) turns one MCP vendor's answers into these
+An adapter (`amazon_ppc.adapters`) turns one MCP vendor's answers into these
 tables; the checks, the pools and the backtest read nothing else. Every column
-is Amazon's or computed from Amazon's alone (`yaaf_amazon_ppc.fields`) — there is no
+is Amazon's or computed from Amazon's alone (`amazon_ppc.fields`) — there is no
 column for a target, a tag or a cost of goods, so no check can reach for one.
 
 Sales and orders are attributed: 7-day for Sponsored Products, 14-day for

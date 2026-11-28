@@ -1,7 +1,7 @@
 """ppckit — the arithmetic every seat of an Amazon PPC audit computes the same way.
 
 This file is the whole kit. It is pure standard-library Python (3.11+) so the
-platform can hand it to a sandbox as one file (the `ppc_kit` tool writes it to
+platform can hand it to a sandbox as one file (the `plugin_file` tool, name "kit", writes it to
 `ppckit.py` in the workspace) and import it itself — the reviewer re-runs a
 script against the same functions the analyst used, and the platform checks
 the same formulas it tested.

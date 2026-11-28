@@ -4,7 +4,7 @@ These are the parts of an audit that are arithmetic, not judgement: spend on
 search terms that have had enough clicks to judge and sold nothing, converting
 terms nobody bids on exactly, the same query bought twice, placements and
 targets running far hotter than the account, profitable campaigns that run
-out of money. They run on Amazon's data alone (`yaaf_amazon_ppc.data`), the same way
+out of money. They run on Amazon's data alone (`amazon_ppc.data`), the same way
 for every account, and each finding carries the rows behind it so a reader can
 check it line by line.
 
@@ -26,7 +26,7 @@ from __future__ import annotations
 import re
 from collections import defaultdict
 
-from yaaf_amazon_ppc import data as D
+from amazon_ppc import data as D
 
 #: Rows kept under each finding, most money first: all of them, so the
 #: workbook's totals are the finding's totals, up to a size a sheet can hold.

@@ -200,6 +200,6 @@ def refusals(fields, where: str) -> list[str]:
                        "Amazon data; no part of an audit may rest on it")
         elif kind == "unknown":
             out.append(f"{where} uses {f!r}, which is not recognised as Amazon data or "
-                       "computed from it. If it is, it is added to src/yaaf_amazon_ppc/fields.py with "
+                       "computed from it. If it is, it is added to src/amazon_ppc/fields.py with "
                        "where it comes from; until then it is not evidence")
     return out

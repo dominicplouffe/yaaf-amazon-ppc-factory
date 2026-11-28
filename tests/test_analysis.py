@@ -14,8 +14,8 @@ TODAY = date.today()
 
 
 def _pulled(healthy=False):
-    from yaaf_amazon_ppc import data as D
-    from yaaf_amazon_ppc.adapters import qore
+    from amazon_ppc import data as D
+    from amazon_ppc.adapters import qore
 
     start, end = D.default_window(TODAY)
     history = (date.fromisoformat(start) - timedelta(days=60)).isoformat()
@@ -32,7 +32,7 @@ def test_the_adapter_reads_amazons_numbers_and_nothing_else():
 
 
 def test_the_checks_find_what_was_planted():
-    from yaaf_amazon_ppc import checks
+    from amazon_ppc import checks
 
     found = checks.run(_pulled())["findings"]
     assert set(found) >= {"search_term_waste", "harvesting", "structure", "placements",
@@ -44,7 +44,7 @@ def test_the_checks_find_what_was_planted():
     assert found["structure"][0]["rows"][0]["query"] == "widget set"
     assert found["placements"][0]["rows"][0]["placement"] == "Detail Page on-Amazon"
     assert found["retail_readiness"][0]["rows"][0]["asin"] == "B0AAAAAAA2"
-    from yaaf_amazon_ppc import fields
+    from amazon_ppc import fields
 
     for fs in found.values():
         for f in fs:
@@ -53,13 +53,13 @@ def test_the_checks_find_what_was_planted():
 
 def test_a_healthy_account_comes_back_with_nothing_to_fix():
     """If an account is well run, the audit says so: no padding."""
-    from yaaf_amazon_ppc import checks
+    from amazon_ppc import checks
 
     assert checks.run(_pulled(healthy=True))["findings"] == {}
 
 
 def test_the_backtest_beats_the_naive_guess_on_a_known_curve():
-    from yaaf_amazon_ppc import backtest
+    from amazon_ppc import backtest
 
     tested = backtest.run(_pulled()["campaign_daily"])
     assert tested["band_measured"] and tested["campaigns_with_spend_moves"] >= 5

@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import json
 
-from yaaf_amazon_ppc.adapters import AdapterError, Call, parse
+from amazon_ppc.adapters import AdapterError, Call, parse
 
 NAME = "qore"
 REQUIRED = {"get_stats", "get_timeseries", "query_dataset"}

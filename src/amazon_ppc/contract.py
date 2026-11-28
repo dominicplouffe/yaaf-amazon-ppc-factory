@@ -14,7 +14,7 @@ one pure so the server, the founder and the tests ask the same questions:
 * **Where every number came from** (`check_report`): each claim cites
   evidence — a data pull the platform recorded (a receipt), the platform's own
   pull, the owner's answer, or (for context only) a published source — and the
-  Amazon fields it used. Fields are checked against `yaaf_amazon_ppc.fields`, an
+  Amazon fields it used. Fields are checked against `amazon_ppc.fields`, an
   allowlist that fails closed: nothing typed into a platform is evidence.
 * **What a recommendation must carry** (`MOVE_ACTIONS`): a move is an Amazon
   change with today's value, the new value, why that number, its week, its
@@ -22,7 +22,7 @@ one pure so the server, the founder and the tests ask the same questions:
 * **That somebody else checked it** (`check_review`): the audit stays a draft
   until a different seat publishes a review that passes the rubric and
   re-derives every load-bearing number.
-* **The arithmetic** (`yaaf_amazon_ppc.kit`): statistics, economics, bids, the scale
+* **The arithmetic** (`amazon_ppc.ppckit`): statistics, economics, bids, the scale
   forecast and its backtest, one file the sandbox gets verbatim.
 
 The readable page, the presentation and the workbook are rendered from the
@@ -37,13 +37,13 @@ from dataclasses import dataclass, field
 from datetime import date
 from importlib import resources
 
-from yaaf_amazon_ppc import fields as evidence
-from yaaf_amazon_ppc.kit import SCALE_TIERS
+from amazon_ppc import fields as evidence
+from amazon_ppc.ppckit import SCALE_TIERS
 
 #: The report the crew publishes, the review a different seat publishes, and
 #: the readable pages the platform writes from the accepted report.
 REPORT = "ppc-audit.json"
-REVIEW = "ppc-review.json"
+REVIEW = "ppc-audit-review.json"
 REPORT_MD = "ppc-audit.md"
 REPORT_DECK = "ppc-audit.html"
 REPORT_WORKBOOK = "ppc-audit.xlsx"
@@ -57,7 +57,7 @@ __all__ = ["SCALE_TIERS"]
 def outputs(report: dict, reviewed: bool = False) -> list[tuple[str, bytes]]:
     """Everything the owner receives, rendered from one checked report. Until a
     review passes, every page says it is a draft."""
-    from yaaf_amazon_ppc import deck, workbook
+    from amazon_ppc import deck, workbook
 
     return [(REPORT_MD, render(report, reviewed).encode("utf-8")),
             (REPORT_DECK, deck.render(report, reviewed).encode("utf-8")),
@@ -254,7 +254,7 @@ def coverage(offered: set[str]) -> dict:
 
 def kit_source() -> str:
     """The kit, verbatim, as the sandbox receives it (`ppckit.py`)."""
-    return resources.files("yaaf_amazon_ppc").joinpath("kit.py").read_text(encoding="utf-8")
+    return resources.files("amazon_ppc").joinpath("ppckit.py").read_text(encoding="utf-8")
 
 
 # ── the report ──────────────────────────────────────────────────────────────────

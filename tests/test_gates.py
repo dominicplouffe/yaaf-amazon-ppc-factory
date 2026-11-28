@@ -1,4 +1,4 @@
-"""Attacks on the plugin's two gates, ppc-audit.json and ppc-review.json.
+"""Attacks on the plugin's two gates, ppc-audit.json and ppc-audit-review.json.
 
 yaaf holds the receipts, the review's independence and its arithmetic for
 every plugin. What is this plugin's to hold, it holds here: the report's
@@ -11,8 +11,8 @@ import json
 from dataclasses import replace
 from pathlib import Path
 
-from yaaf_amazon_ppc import contract as C
-from yaaf_amazon_ppc import field_names, plugin
+from amazon_ppc import contract as C
+from amazon_ppc import field_names, plugin
 from yaaf_plugin_api import (
     Accept,
     ArtifactBody,
@@ -86,7 +86,7 @@ def test_with_no_data_connected_nothing_is_claimed():
 
 
 def _review(**over):
-    body = json.loads((FIX / "artifacts/accept/ppc-review.json/pass.json").read_text())
+    body = json.loads((FIX / "artifacts/accept/ppc-audit-review.json/pass.json").read_text())
     body.update(over)
     return ReviewUpload(C.REVIEW, json.dumps(body).encode(), "s2", "r2",
                         subject_sha256="a" * 64)

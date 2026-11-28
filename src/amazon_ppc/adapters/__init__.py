@@ -1,4 +1,4 @@
-"""One adapter per MCP vendor: its answers in, `yaaf_amazon_ppc.data` tables out.
+"""One adapter per MCP vendor: its answers in, `amazon_ppc.data` tables out.
 
 An adapter is the only code that knows a vendor's tool names and column names.
 It asks for Amazon's numbers and nothing else, so a vendor's own fields (its
@@ -43,7 +43,7 @@ class AdapterError(Exception):
 
 
 def for_tools(names: set[str]):
-    from yaaf_amazon_ppc.adapters import qore
+    from amazon_ppc.adapters import qore
 
     for adapter in (qore,):
         if adapter.matches(names):

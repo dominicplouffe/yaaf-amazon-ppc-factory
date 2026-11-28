@@ -1,6 +1,6 @@
 ---
 name: ppc-review-rubric
-description: Load when reviewing a draft Amazon PPC audit (reviewer seats). The ten-criterion "$60k test" rubric, how to re-derive load-bearing numbers from receipts and scripts, and how to publish ppc-review.json. The audit stays a draft until a review passes.
+description: Load when reviewing a draft Amazon PPC audit (reviewer seats). The ten-criterion "$60k test" rubric, how to re-derive load-bearing numbers from receipts and scripts, and how to publish ppc-audit-review.json. The audit stays a draft until a review passes.
 ---
 
 # Reviewing an audit: the $60k test
@@ -47,16 +47,25 @@ missing. Do not soften it.
 
 ## Publish
 
-`artifact_put` `ppc-review.json`:
+`artifact_put` `ppc-audit-review.json`:
 
 ```json
-{"audit_sha256": "<sha256 of the ppc-audit.json version you reviewed>",
+{"subject_sha256": "<sha256 of the ppc-audit.json version you reviewed>",
  "verdict": "pass" | "return",
  "criteria": {"R1": {"verdict": "pass", "note": "..."}, "...": {}},
- "rederived": [{"claim": "C3", "reported": 6400, "rederived": 6310,
-                "matches": true, "note": "re-ran analysis/budget.py on receipt ..."}],
+ "rederived": [{"claim": "C3", "value": 6310,
+                "note": "re-ran analysis/budget.py on receipt ..."},
+               {"claim": "C5", "matches": true, "note": "a forecast: re-ran the backtest"}],
  "summary": "what must change, or why it passes"}
 ```
 
+`value` is the number you got. The platform compares it with what the audit
+itself reported for that claim (within 5%); a number you write as "reported"
+is not read. A load-bearing claim with no dollar figure takes `"matches": true`
+once your reading agrees. `plugin_describe` shows this shape too.
+
 The platform refuses a review of a version that is not the latest audit, a
-review by the audit's author, and a `pass` that skips a load-bearing claim.
+review by a seat that published that audit's exact content, a `pass` that
+skips a load-bearing claim, and a `pass` whose number is more than 5% from the
+audit's own. Then it checks the rubric: all ten criteria judged, and no `pass`
+with a failed one.

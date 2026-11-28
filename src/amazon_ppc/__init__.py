@@ -6,7 +6,7 @@ pay for a sale against what it pays today, what works, what does not, where
 10k-100k more a month would go, and a week-by-week plan.
 
 This module is the plugin's answers to yaaf's questions. Each hook is pure; the
-contract (`contract.py`) is the audit's rules, the kit (`kit.py`) its
+contract (`contract.py`) is the audit's rules, the kit (`ppckit.py`) its
 arithmetic, and the adapter (`adapters/`) the one place that knows a vendor's
 tool names. What makes the result trustworthy without trusting this code is
 yaaf's, held for every plugin:
@@ -43,7 +43,7 @@ from yaaf_plugin_api import (
     hook,
 )
 
-from yaaf_amazon_ppc import contract as C
+from amazon_ppc import contract as C
 
 PROBLEM_LIMIT = 480
 DATA = "ppc-data.json"
@@ -228,9 +228,9 @@ class AmazonPPC(FactoryPlugin):
     def analysis(self, ctx, gateway):
         from datetime import date
 
-        from yaaf_amazon_ppc import backtest, checks, forecast
-        from yaaf_amazon_ppc import data as D
-        from yaaf_amazon_ppc.adapters import AdapterError, qore
+        from amazon_ppc import backtest, checks, forecast
+        from amazon_ppc import data as D
+        from amazon_ppc.adapters import AdapterError, qore
 
         def call(tool, arguments):
             try:
