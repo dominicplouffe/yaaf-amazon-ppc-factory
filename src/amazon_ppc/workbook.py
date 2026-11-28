@@ -4,6 +4,8 @@ The deck says what to change; this is where somebody goes to do it:
 
 * **Summary** — the answer, the bands, the tiers.
 * **Claims** — every claim, money first, with its test, confidence and evidence.
+* **Playbook** — how the account is run: the strategy, and every tactic with
+  its verdict, what the data showed and the claims behind it.
 * **Plan** — every move with today's value, the new one, its week, its check
   and its stop rule; totals are formulas, so a deleted row moves them.
 * **Change sheet** — the Amazon changes in bulk-operation vocabulary, IDs from
@@ -25,7 +27,8 @@ from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
-from amazon_ppc.contract import AMAZON_ACTIONS, claims_by_id
+from amazon_ppc.contract import AMAZON_ACTIONS, FIT_SAYS, claims_by_id, playbook_view
+from amazon_ppc.playbook import GROUPS as PLAYBOOK_GROUPS
 
 FONT = "Arial"
 INK = "18202B"
@@ -224,6 +227,32 @@ def build(report: dict, reviewed: bool = False) -> bytes:
         ws.cell(row=r, column=5, value=f"=SUM(E{first}:E{r - 1})").number_format = MONEY
     _widths(ws, [8, 12, 14, 60, 12, 12, 40, 30, 50, 40])
 
+    view = playbook_view(report)
+    if view:
+        ws = wb.create_sheet("Playbook")
+        r = _title(ws, "How this account is run", sub, reviewed)
+        named = view["strategies"]
+        ws.cell(row=r, column=1, value="Strategy the data shows: " + (
+            "; ".join(s.title for s in named) if named else "none shows")).font = \
+            _font(bold=True)
+        ws.cell(row=r + 1, column=1, value=view["why"]).font = _font()
+        ws.cell(row=r + 2, column=1, value=(
+            (f"You told us you want: {view['goal']} " if view["goal"] else "")
+            + f"{FIT_SAYS[view['fit']]} {view['fit_why']}")).font = _font()
+        r += 4
+        _header(ws, r, ["Verdict", "Tactic", "What the data showed", "$ a month", "Claims",
+                        "Serves"])
+        labels = dict(PLAYBOOK_GROUPS) | {"not_applicable": "Does not apply",
+                                          "not_assessed": "Could not check"}
+        for verdict, label in labels.items():
+            for x in view["groups"][verdict]:
+                r += 1
+                ws.append([label, x["title"], x["why"], x["monthly_usd"],
+                           ", ".join(x["claims"]), "; ".join(x["strategies"])])
+                _wrap(ws, r, 6)
+                ws.cell(row=r, column=4).number_format = MONEY
+        _widths(ws, [22, 44, 70, 12, 12, 50])
+
     moves = sorted(report.get("moves") or [], key=lambda m: (m["week"], m["id"]))
     ws = wb.create_sheet("Plan")
     r = _title(ws, "The plan, week by week", sub, reviewed)
@@ -263,7 +292,7 @@ def build(report: dict, reviewed: bool = False) -> bytes:
         _wrap(ws, r, len(CHANGE_COLUMNS))
     _widths(ws, [16, 18, 10, 16, 16, 16, 16, 30, 24, 10, 12, 8, 26, 14, 18, 20, 10, 7, 6, 50])
 
-    taken = {"Summary", "Claims", "Plan", "Change sheet", "Limits"}
+    taken = {"Summary", "Claims", "Playbook", "Plan", "Change sheet", "Limits"}
     for c in ordered:
         rows = [x for x in c.get("rows") or [] if isinstance(x, dict)]
         if not rows:

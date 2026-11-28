@@ -22,6 +22,9 @@ this file is a hint, not a promise.
 | What shoppers searched | Search-term reports |
 | Placements | Placement reports |
 | Serving hours, budget | Budget/campaign status history, Marketing Stream |
+| Budget usage, what running out missed | Budget usage, budget recommendations and missed opportunities |
+| What was changed, and when | Change history: bids, budgets, keywords, negatives, status. 90 days back; Sponsored Products and Brands, not Display; no author |
+| By hour | Marketing Stream hourly performance |
 | Total and organic sales, sessions, conversion | Business Report / sales and traffic by ASIN |
 | Market share by query | Brand Analytics Search Query Performance (brand and ASIN) |
 | Repeat customers | Brand Analytics Repeat Purchase Behavior |

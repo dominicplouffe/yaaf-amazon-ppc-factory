@@ -38,6 +38,12 @@ The rules a check enforces, so none is optional:
 - `contract.py` holds the report's rules and the text seats are shown. When a
   rule changes, change the check, its refusal text, the skill in `skills/`
   that teaches it, and a refuse fixture, together.
+- `playbook.py` holds the strategies and tactics an audit reads the account
+  against. It is general knowledge of how accounts are run: never add a brand,
+  a product, a competitor or a person's name to it, to `skills/ppc-playbook.md`
+  or to a fixture. A tactic added or changed there changes the skill, the
+  verdict rules in `contract.py` and a fixture with it; `tests/` checks the
+  skill names every tactic.
 - Vendor tool names live only in `adapters/qore.py`. The fixtures under
   `fixtures/sources/` are recorded calls. Replace one with a new
   recording from a real account. Never hand-edit one to make a test pass.

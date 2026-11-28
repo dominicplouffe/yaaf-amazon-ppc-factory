@@ -41,6 +41,10 @@
   "R10": {
    "verdict": "pass",
    "note": "checked against the receipts"
+  },
+  "R11": {
+   "verdict": "pass",
+   "note": "checked against the receipts"
   }
  },
  "rederived": [

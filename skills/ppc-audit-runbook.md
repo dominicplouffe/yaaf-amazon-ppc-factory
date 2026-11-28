@@ -77,6 +77,17 @@ test on this account's numbers, never a finding by itself. Two campaigns on
 the same keyword advertising different products are not a problem; the same
 product competing with itself might be.
 
+### 4b. Read how the account is run (`ppc-playbook`)
+Step back from the rows. What is this account *built to do*? For each tactic
+in the playbook ask two things of the data: is the situation it is for
+present, and has the account acted on it? That gives each a verdict: working,
+not working, in use but unproven, missed, misapplied, or not applicable. The
+strategy is then read upward from the tactics in use, and set beside what the
+owner says they want. "You want new customers; your account is built to cut
+waste" is a sentence no dashboard writes. Pull the change history first: it
+dates most of what you need, back 90 days. The platform's first reading is in
+`ppc-analysis.json` under `playbook`; treat it as leads.
+
 ### 5. Find what holds growth back (`ppc-constraints`)
 Inventory cover, Buy Box, price and coupons, ratings and reviews, returns,
 listing conversion. A dollar more on ads for a product with 11 days of stock is
@@ -104,7 +115,8 @@ rubric. The audit stays a draft until it passes.
 ## Questions only the owner can answer
 
 Some things are not in any data source: product cost, what they are optimising
-for (growth, profit, rank, a sale of the business), launches or price changes
+for (growth, profit, rank, a sale of the business — the playbook's `fit`
+cannot be answered without it), launches or price changes
 coming, inventory on the water, what they have already tried. Ask the chairman
 early, in one message, with `ask_chairman`: at most five questions, each with
 why it changes the answer and what you will assume if he does not reply. Then

@@ -2,7 +2,8 @@
 
 An audit investigates one Amazon advertising account through the data source
 that holds it, and ships one reviewed story: what the business can afford to
-pay for a sale against what it pays today, what works, what does not, where
+pay for a sale against what it pays today, how the account is run and whether
+that is paying off, what works, what does not, where
 10k-100k more a month would go, and a week-by-week plan.
 
 This module is the plugin's answers to yaaf's questions. Each hook is pure; the
@@ -161,7 +162,9 @@ class AmazonPPC(FactoryPlugin):
             "same number. data_fetch pulls to disk and returns a receipt: cite it. "
             "plugin_action(name='analysis') pulls the account and runs a first pass of "
             f"standard checks into {DATA} and {ANALYSIS}: leads to test, never findings by "
-            f"themselves; {DATA} may be cited as evidence.\n\n"
+            f"themselves; {DATA} may be cited as evidence. {ANALYSIS} also holds a first "
+            "reading of the playbook (which tactics' situations are present, which show in "
+            "use, what to confirm): load ppc-playbook before you judge any of them.\n\n"
             "WHAT THE CONNECTED DATA CAN REACH, as the platform read the tools this project "
             "may call. A claim about an area NOT REACHABLE is refused.\n"
             + "\n".join(lines) + "\n\n"
@@ -228,7 +231,7 @@ class AmazonPPC(FactoryPlugin):
     def analysis(self, ctx, gateway):
         from datetime import date
 
-        from amazon_ppc import backtest, checks, forecast
+        from amazon_ppc import backtest, checks, forecast, playbook
         from amazon_ppc import data as D
         from amazon_ppc.adapters import AdapterError, qore
 
@@ -250,6 +253,7 @@ class AmazonPPC(FactoryPlugin):
         base = result["baseline"]
         pools = checks.pools(bundle)
         tested = backtest.run(bundle.get("campaign_daily"))
+        plays = playbook.read(bundle)
         fc = None
         if pools and base.get("spend") and base.get("ad_sales"):
             fc = forecast.allocate(pools, {"spend": base["spend"], "ad_sales": base["ad_sales"],
@@ -266,7 +270,7 @@ class AmazonPPC(FactoryPlugin):
                     "missing": bundle["missing"], "baseline": base,
                     "findings": result["findings"], "looked_at": result["looked_at"],
                     "yardsticks": result["yardsticks"], "pools": pools, "forecast": fc,
-                    "backtest": tested}
+                    "backtest": tested, "playbook": plays}
         summary = {
             "read": True, "window": analysis["window"], "baseline": base,
             "missing": bundle["missing"],
@@ -274,7 +278,12 @@ class AmazonPPC(FactoryPlugin):
                               "expected_monthly_effect_usd": f["expected_monthly_effect_usd"],
                               "effect_kind": f["effect_kind"]} for f in v][:20]
                          for k, v in result["findings"].items()},
-            "pools": [p["name"] for p in pools], "files": [DATA, ANALYSIS]}
+            "pools": [p["name"] for p in pools],
+            "playbook": {"leads": [{"tactic": x["tactic"], "situation": x["situation"],
+                                    "in_use": x["in_use"], "suggests": x["suggests"]}
+                                   for x in plays["leads"]],
+                         "not_read": [x["tactic"] for x in plays["not_read"]]},
+            "files": [DATA, ANALYSIS]}
         dump = lambda body: json.dumps(body, ensure_ascii=False, default=str).encode()  # noqa: E731
         return ActionResult(json.loads(json.dumps(summary, default=str)),
                             {DATA: dump(bundle), ANALYSIS: dump(analysis)})

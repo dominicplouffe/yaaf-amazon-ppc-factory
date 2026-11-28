@@ -4,12 +4,12 @@
 [plugin]
 id          = "amazon-ppc"
 name        = "Amazon PPC Factory"
-version     = "1.0.2"
+version     = "1.1.0"
 api         = ">=1.0,<2"
 module      = "amazon_ppc:plugin"
 license     = "MIT"
 homepage    = "https://github.com/dominicplouffe/yaaf-amazon-ppc-factory"
-description = "Audits one Amazon advertising account through its data source and ships one reviewed report: what the business can afford, what works, what does not, where more money would go, and a week-by-week plan."
+description = "Audits one Amazon advertising account through its data source and ships one reviewed report: what the business can afford, how the account is run and whether that pays, what works, what does not, where more money would go, and a week-by-week plan."
 
 [kind]
 key   = "amazon_ppc"
@@ -45,7 +45,7 @@ view           = "ui/view.json"
 create_fields  = true
 
   [capabilities.data_actions.analysis]
-  description = "Pull the account and run the standard checks, the headroom pools, the forecast and its backtest"
+  description = "Pull the account and run the standard checks, a first reading of the playbook, the headroom pools, the forecast and its backtest"
   tools       = ["get_stats", "get_timeseries", "query_dataset"]
   outputs     = ["ppc-data.json", "ppc-analysis.json"]
 

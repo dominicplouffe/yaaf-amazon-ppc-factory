@@ -18,12 +18,16 @@ it, and tells him exactly what to do about it.
 2. **Your business, as the data shows it.** The portrait, and what good looks
    like for *this* business: the ACoS / TACoS band it can afford by job, beside
    today. This is often the most valuable page.
-3. **Chapters**, each one claim-led and in money order. Each chapter has one
+3. **How the account is run** (`ppc-playbook`): the strategy its tactics add
+   up to, beside what the owner wants, then what is working, not working,
+   missing and out of place, the most money first. The platform lays this
+   section out from `playbook`; your words are each tactic's `why`.
+4. **Chapters**, each one claim-led and in money order. Each chapter has one
    takeaway sentence a manager could repeat to his boss, and the claims that
    prove it.
-4. **The plan per tier**: moves, rollout, check-ins, stop rules.
-5. **Leave alone**: what is working, what was checked, why not to touch it.
-6. **Not covered** and **assumptions**: what the data could not answer and what
+5. **The plan per tier**: moves, rollout, check-ins, stop rules.
+6. **Leave alone**: what is working, what was checked, why not to touch it.
+7. **Not covered** and **assumptions**: what the data could not answer and what
    would; what was assumed and what the owner told us.
 
 ## Sentences

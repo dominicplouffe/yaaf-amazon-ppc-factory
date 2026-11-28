@@ -2,8 +2,9 @@
 
 Audits one Amazon advertising account through the data source that holds it,
 and ships one reviewed report. It covers what the business can afford to pay
-for a sale against what it pays today, what is working and should be left
-alone, what is not and what fixing it is worth a month, where 10k, 25k, 50k or
+for a sale against what it pays today, how the account is run (the strategy
+its tactics add up to, beside what the owner wants, and which tactics are
+working, not working or missing), what is working and should be left alone, what is not and what fixing it is worth a month, where 10k, 25k, 50k or
 100k more a month would sell the most, and a week-by-week plan of Amazon
 changes with check-ins and stop rules.
 
@@ -56,7 +57,7 @@ library has none of them (a role already in the library is left as it is). Conne
 
 | Name | What it is | Who writes it |
 |---|---|---|
-| `ppc-data.json`, `ppc-analysis.json` | The account pull and the standard checks | The platform, through `plugin_action(name='analysis')` |
+| `ppc-data.json`, `ppc-analysis.json` | The account pull, the standard checks and a first reading of the playbook | The platform, through `plugin_action(name='analysis')` |
 | `ppc-audit.json` | The report: every claim with its evidence and receipts | The crew, gated by `check_artifact` |
 | `ppc-audit-review.json` | The review: verdict, rubric, re-derived numbers | A seat that did not publish the audit |
 | `ppc-audit.md`, `.html`, `.xlsx`, `ppc-changes.csv` | The client's pages | Rendered here and stored by the platform. Drafts until reviewed |
@@ -91,6 +92,7 @@ The repo follows the layout and names that `yaaf plugin new` writes:
 | `yaaf-plugin.toml` | The manifest: the kind, its modes (audit open; operate declared, closed), every capability |
 | `src/amazon_ppc/__init__.py` | The plugin's hooks |
 | `src/amazon_ppc/contract.py` | The report's contract, the review rubric and the rendering |
+| `src/amazon_ppc/playbook.py` | The playbook: 14 strategies and 28 tactics, where each shows in Amazon's data, and the platform's first reading of them. It names no brand, product or person |
 | `src/amazon_ppc/ppckit.py` | The arithmetic every seat imports (standard library only) |
 | `src/amazon_ppc/data.py`, `checks.py`, `forecast.py`, `backtest.py` | The `analysis` action's pull and computations |
 | `src/amazon_ppc/fields.py` | Which data an audit may rest on: a platform field someone can type in is never evidence |
