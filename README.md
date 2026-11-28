@@ -35,10 +35,15 @@ yaaf plugins install https://github.com/dominicplouffe/yaaf-amazon-ppc-factory -
 
 yaaf pins the ref to a commit, builds `requirements.lock` with
 `--require-hashes`, and runs its conformance suite and this repo's tests. The
-version becomes `ready` only if every requirement passes. Read the result with
-`yaaf plugins report amazon-ppc 1.0.0`. yaaf's
-[plugin guide](https://github.com/dominicplouffe/yaaf/blob/main/docs/PLUGINS.md)
-covers installing, disabling and removing plugins.
+version becomes `ready` only if every requirement passes. Read the result in
+Settings → Plugins, or with `yaaf plugins report amazon-ppc <version id>` (the
+id is the commit; `yaaf plugins list` shows it).
+
+To update: bump `version` in `yaaf-plugin.toml`, tag the release, and install
+the new tag. New projects get it. A running project moves in its Settings →
+Plugin version. yaaf's
+[plugin guide](https://github.com/dominicplouffe/yaaf/blob/main/docs/PLUGINS.md#update-a-plugin)
+has the details.
 
 ## Using it
 
