@@ -1,0 +1,258 @@
+{
+ "account": "Acme",
+ "marketplace": "USA",
+ "account_type": "seller",
+ "window": {
+  "start": "2026-09-01",
+  "end": "2026-10-30"
+ },
+ "answer": {
+  "headline": "Healthy account under-investing in new customers.",
+  "top": [
+   "C3"
+  ],
+  "scale": "About $1,800 more a month fits."
+ },
+ "business": {
+  "portrait": "Vitamins, $30 average, 41% of buyers reorder.",
+  "claims": [
+   "C2"
+  ]
+ },
+ "economics": {
+  "bands": [
+   {
+    "job": "acquire",
+    "today_acos": 31,
+    "affordable_acos": [
+     70,
+     110
+    ],
+    "basis": "12-month value of a new customer"
+   }
+  ],
+  "claims": [
+   "C2",
+   "C3"
+  ]
+ },
+ "chapters": [
+  {
+   "title": "New customers",
+   "takeaway": "A new customer is worth three first orders.",
+   "claims": [
+    "C3",
+    "C4"
+   ]
+  },
+  {
+   "title": "Forecast",
+   "takeaway": "Tested on your own history.",
+   "claims": [
+    "C5"
+   ]
+  }
+ ],
+ "claims": [
+  {
+   "id": "C1",
+   "kind": "context",
+   "area": "baseline",
+   "confidence": "high",
+   "statement": "$61,000 a month of ads at 27% ACoS and 9% TACoS.",
+   "evidence": [
+    {
+     "fields": [
+      "spend",
+      "sales"
+     ],
+     "artifact": "ppc-data.json"
+    }
+   ]
+  },
+  {
+   "id": "C2",
+   "kind": "context",
+   "area": "economics",
+   "confidence": "high",
+   "statement": "An order earns $20 after Amazon's fees before product cost.",
+   "evidence": [
+    {
+     "fields": [
+      "price",
+      "referral_fee",
+      "fba_fee"
+     ],
+     "artifact": "ppc-data.json"
+    }
+   ]
+  },
+  {
+   "id": "C3",
+   "kind": "opportunity",
+   "area": "lifetime_value",
+   "confidence": "medium",
+   "monthly_usd": 6400,
+   "statement": "Customers reorder: acquisition can afford about 90% ACoS.",
+   "evidence": [
+    {
+     "fields": [
+      "repeat_customers",
+      "unique_customers",
+      "target_acos"
+     ],
+     "script": "analysis/ltv.py",
+     "artifact": "ppc-data.json"
+    }
+   ],
+   "test": {
+    "method": "repeat-rate model, per ASIN, \u00b130% sensitivity",
+    "result": "ceiling 70-110%"
+   },
+   "falsifier": "repeat rate under 20% on the next quarter's cohort",
+   "rows": [
+    {
+     "asin": "B0A",
+     "repeat_rate": 0.41
+    }
+   ]
+  },
+  {
+   "id": "C4",
+   "kind": "works",
+   "area": "campaigns",
+   "confidence": "high",
+   "statement": "Exact-match generic campaigns convert at 14%.",
+   "evidence": [
+    {
+     "fields": [
+      "clicks",
+      "orders"
+     ],
+     "artifact": "ppc-data.json"
+    }
+   ]
+  },
+  {
+   "id": "C5",
+   "kind": "forecast",
+   "area": "scale",
+   "confidence": "medium",
+   "statement": "Spend-response curves fitted per pool on 120 days.",
+   "evidence": [
+    {
+     "fields": [
+      "date",
+      "spend",
+      "sales"
+     ],
+     "script": "analysis/forecast.py",
+     "artifact": "ppc-data.json"
+    }
+   ],
+   "test": {
+    "method": "backtest on 12 campaigns whose spend moved",
+    "result": "model missed by 14%, naive by 27%"
+   }
+  }
+ ],
+ "moves": [
+  {
+   "id": "M1",
+   "action": "budget",
+   "entity": {
+    "type": "campaign",
+    "name": "SP - Line 1",
+    "campaign_id": "1001"
+   },
+   "today": 150,
+   "change_to": 210,
+   "why": "out of budget by 14:00",
+   "expected_monthly": {
+    "spend": 1800,
+    "sales": 6400
+   },
+   "week": 1,
+   "check": {
+    "day": 10,
+    "expect": "serving 20h+, ACoS under 31%"
+   },
+   "stop_rule": "ACoS over 34% after 60 extra clicks: back to $150",
+   "claims": [
+    "C3"
+   ],
+   "tier": 10000
+  }
+ ],
+ "tiers": [
+  {
+   "monthly_usd": 10000,
+   "fits_usd": 1800,
+   "sales_low": 5000,
+   "sales_mid": 6400,
+   "sales_high": 7800,
+   "acos": 26.9,
+   "tacos": 9.1,
+   "basis": "acos",
+   "forecast_claim": "C5",
+   "moves": [
+    "M1"
+   ],
+   "binding": "only one capped winner; search volume caps the rest"
+  },
+  {
+   "monthly_usd": 25000,
+   "fits_usd": 1800,
+   "sales_low": 5000,
+   "sales_mid": 6400,
+   "sales_high": 7800,
+   "acos": 26.9,
+   "tacos": 9.1,
+   "basis": "acos",
+   "forecast_claim": "C5",
+   "moves": [
+    "M1"
+   ],
+   "binding": "only one capped winner; search volume caps the rest"
+  },
+  {
+   "monthly_usd": 50000,
+   "fits_usd": 1800,
+   "sales_low": 5000,
+   "sales_mid": 6400,
+   "sales_high": 7800,
+   "acos": 26.9,
+   "tacos": 9.1,
+   "basis": "acos",
+   "forecast_claim": "C5",
+   "moves": [
+    "M1"
+   ],
+   "binding": "only one capped winner; search volume caps the rest"
+  },
+  {
+   "monthly_usd": 100000,
+   "fits_usd": 1800,
+   "sales_low": 5000,
+   "sales_mid": 6400,
+   "sales_high": 7800,
+   "acos": 26.9,
+   "tacos": 9.1,
+   "basis": "acos",
+   "forecast_claim": "C5",
+   "moves": [
+    "M1"
+   ],
+   "binding": "only one capped winner; search volume caps the rest"
+  }
+ ],
+ "leave_alone": [
+  {
+   "what": "Exact generic.",
+   "checked": "14% on 3,100 clicks",
+   "claims": [
+    "C4"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,45 @@
+{
+ "mode": "audit",
+ "capabilities": [
+  "ad_performance",
+  "campaign_settings",
+  "catalog",
+  "competitors",
+  "dsp",
+  "halo",
+  "hourly",
+  "impression_share",
+  "inventory",
+  "new_to_brand",
+  "placements",
+  "product_economics",
+  "repeat_purchase",
+  "retail_health",
+  "returns",
+  "search_market",
+  "search_terms",
+  "subscribe_save",
+  "targeting",
+  "total_sales"
+ ],
+ "artifacts": [
+  {
+   "name": "ppc-data.json",
+   "version": 1,
+   "by_platform": true
+  },
+  {
+   "name": "ppc-analysis.json",
+   "version": 1,
+   "by_platform": true
+  }
+ ],
+ "kind_state": {
+  "create": {
+   "marketplace": "USA"
+  }
+ },
+ "clears": [
+  "plan_gate"
+ ]
+}

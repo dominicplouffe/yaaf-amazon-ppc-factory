@@ -1,0 +1,54 @@
+# The Amazon PPC Factory, as a yaaf factory plugin. Every capability below has
+# its hook in src/amazon_ppc/__init__.py; `python -m yaaf_plugin_api check
+# . --full` runs the conformance suite yaaf runs at install.
+[plugin]
+id          = "amazon-ppc"
+name        = "Amazon PPC Factory"
+version     = "1.0.0"
+api         = ">=1.0,<2"
+module      = "amazon_ppc:plugin"
+license     = "MIT"
+homepage    = "https://github.com/dominicplouffe/yaaf-amazon-ppc-factory"
+description = "Audits one Amazon advertising account through its data source and ships one reviewed report: what the business can afford, what works, what does not, where more money would go, and a week-by-week plan."
+
+[kind]
+key   = "amazon_ppc"
+label = "Amazon PPC Factory"
+lead  = "amazon-ppc-lead"
+crews = ["amazon-ppc-audit"]
+
+  [[kind.modes]]
+  key   = "audit"
+  label = "Audit an account"
+  shape = "ships_once"
+  open  = true
+
+  # Declared and closed: running an account to a target ACoS waits for yaaf to
+  # hold such a goal as a boundary the server enforces, not a prompt.
+  [[kind.modes]]
+  key   = "operate"
+  label = "Operate an account to its goals"
+  shape = "runs_on_cycles"
+  open  = false
+
+[capabilities]
+brief          = true
+plan_gate      = true
+coverage       = true
+artifacts      = ["ppc-audit.json"]
+platform_pages = ["ppc-audit.md", "ppc-audit.html", "ppc-audit.xlsx", "ppc-changes.csv"]
+review         = { of = "ppc-audit.json", artifact = "ppc-audit-review.json", rederive_tolerance = 0.05 }
+receipts       = true
+agent_files    = { kit = "src/amazon_ppc/ppckit.py" }
+setup_steps    = ["ads_data"]
+view           = "ui/view.json"
+create_fields  = true
+
+  [capabilities.data_actions.analysis]
+  description = "Pull the account and run the standard checks, the headroom pools, the forecast and its backtest"
+  tools       = ["get_stats", "get_timeseries", "query_dataset"]
+  outputs     = ["ppc-data.json", "ppc-analysis.json"]
+
+[limits]
+hook_timeout_s   = 20
+action_timeout_s = 900
