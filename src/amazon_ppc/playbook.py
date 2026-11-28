@@ -117,7 +117,8 @@ TACTICS: tuple[Tactic, ...] = (
            ("s.profitability",), ("product_economics", "ad_performance"),
            "fees and price by product: the spread of what an order earns after Amazon",
            "ACoS by product that follows what each can afford, not one account-wide number",
-           "ad spend on each product at or under its own break-even, with the owner's cost",
+           "ad spend on each product at or under the break-even its fees allow, across "
+           "the range of product costs",
            helps=("returns", "catalog")),
     Tactic("t.harvest", "Harvest converting search terms",
            "a search term converts in an automatic, broad or phrase campaign",
@@ -316,14 +317,14 @@ TACTICS: tuple[Tactic, ...] = (
            ("s.measurement",), (),
            "", "", "",
            unseen="how an account is reviewed is how its managers work, and is not recorded "
-                  "in the account; ask the owner"),
+                  "in the account"),
     Tactic("t.new_channel", "Take proven products to the next channel",
            "the brand sells on one marketplace or in one country",
            "start on the next with the products that already sell",
            ("s.expansion",), (),
            "", "", "",
            unseen="an audit reads one account in one marketplace, so other marketplaces and "
-                  "channels are not in its data; ask the owner"),
+                  "channels are not in its data"),
 )
 BY_TACTIC = {t.key: t for t in TACTICS}
 
@@ -370,8 +371,10 @@ HERO_SHARE = 0.60
 #: other's, and worse when the other's is under this multiple of its own.
 BETTER = 0.8
 #: Ad sales "grow" past this, half on half; total sales "do not follow" when
-#: they grow less than a third as fast.
+#: they rise by less than this share of the dollars ad sales rose by (ads that
+#: only add sales raise the total by all of it).
 GROWTH = 0.10
+FOLLOW = 0.5
 #: Spend is "held" when it grew no more than this, half on half.
 HELD = 0.05
 #: Keyword spend in ad groups that mix match types: above the first the
@@ -410,7 +413,8 @@ def _cut_bleeders(ctx: K.Context):
     waste = [r for r in terms
              if r["clicks"] >= ctx.click_floor and r["ad_orders"] == 0 and r["spend"] > 0]
     spend = sum(r["spend"] for r in waste)
-    cut = [t for t in ctx.bundle.get("targets") or []
+    targets = ctx.bundle.get("targets")
+    cut = [t for t in targets or []
            if not _enabled(t) and t["clicks"] >= ctx.click_floor and t["ad_orders"] == 0]
     present = spend * ctx.monthly >= K.MIN_EFFECT_USD
     share = spend / ctx.spend if ctx.spend else 0.0
@@ -418,7 +422,8 @@ def _cut_bleeders(ctx: K.Context):
             f"spent {K._money(spend)} in {ctx.days} days, {share:.1%} of ad spend. "
             + (f"{K._n(len(cut), 'target')} with no orders past the same floor "
                f"{'is' if len(cut) == 1 else 'are'} already paused or archived."
-               if cut else "No zero-order target in the pull is paused."))
+               if cut else "No zero-order target in the pull is paused."
+               if targets is not None else "The keyword list is not in the pull."))
     return _lead(
         "t.cut_bleeders", situation="present" if present else "absent",
         in_use="yes" if cut else "unknown", evidence=said,
@@ -427,7 +432,7 @@ def _cut_bleeders(ctx: K.Context):
                 "dated inside the window show the cutting, and wasted spend before and "
                 "after them shows whether it works. A clean account may be one that cuts "
                 "well.",
-        tables=("search_terms", "targets"),
+        tables=("search_terms", "campaigns") + (("targets",) if targets is not None else ()),
         rows=[{"query": r["query"], "campaign": ctx.name(r["campaign_id"]),
                "clicks": int(r["clicks"]), "spend": round(r["spend"], 2)}
               for r in sorted(waste, key=lambda r: -r["spend"])])
@@ -464,7 +469,7 @@ def _bid_to_target(ctx: K.Context):
         confirm="The account's own ACoS stands in for a goal here: judge each target "
                 "against what its product can afford. Bid changes in the change history "
                 "say whether anyone is bidding to a goal; one snapshot of bids cannot.",
-        tables=("targets",),
+        tables=("targets", "campaigns"),
         rows=[{"target": t["text"], "match_type": t["match_type"],
                "campaign": ctx.name(t.get("campaign_id")), "clicks": int(t["clicks"]),
                "spend": round(t["spend"], 2), "bid": t.get("bid")}
@@ -475,38 +480,42 @@ def _harvest(ctx: K.Context):
     terms = ctx.bundle.get("search_terms")
     if terms is None or not ctx.acos:
         return None
-    todo = K._harvest_rows(ctx)
-    exact: dict[str, dict] = defaultdict(lambda: {"spend": 0.0, "ad_sales": 0.0,
-                                                  "ad_orders": 0.0})
-    for r in terms:
-        if (r.get("match_type") or "").lower() == "exact" and not ASIN.fullmatch(
-                K._norm(r["query"])):
-            cell = exact[K._norm(r["query"])]
-            for k in cell:
-                cell[k] += r[k]
-    done = {q for q, v in exact.items() if v["ad_orders"] >= 2}
     targets = ctx.bundle.get("targets")
-    done |= {K._norm(t["text"]) for t in targets or []
-             if (t["match_type"] or "").lower() == "exact" and t["ad_orders"] >= 2}
-    # Without a match type on any search term, and without the keyword list,
-    # the pull cannot tell an exact keyword from any other.
-    shown = targets is not None or any(r.get("match_type") for r in terms)
+    # One definition of "has its own exact keyword", the one the harvest check
+    # uses: an enabled exact keyword of the same words, or an exact match on
+    # those very words. A close variant bought through another exact keyword
+    # does not have its own.
+    own = {K._norm(t["text"]) for t in targets or []
+           if (t["match_type"] or "").lower() == "exact" and _enabled(t)}
+    own |= {K._norm(r["query"]) for r in terms
+            if (r.get("match_type") or "").lower() == "exact"
+            and K._norm(r.get("matched")) == K._norm(r["query"])}
+    orders: dict[str, float] = defaultdict(float)
+    for r in terms:
+        orders[K._norm(r["query"])] += r["ad_orders"]
+    done = sorted(q for q, n in orders.items()
+                  if n >= 2 and q in own and not ASIN.fullmatch(q))
+    todo = K._harvest_rows(ctx)
+    # Without a match type on any search term or keyword, the pull cannot tell
+    # an exact keyword from any other.
+    shown = any(r.get("match_type") for r in terms) or any(
+        (t["match_type"] or "").lower() in KEYWORD_MATCHES for t in targets or [])
     sales = sum(x["sales"] for x in todo)
     return _lead(
         "t.harvest", situation="present" if todo else "absent",
         in_use="yes" if done else "no" if shown else "unknown",
         suggests=("unproven" if done else "missed") if todo else
                  "unproven" if done else "not_applicable",
-        evidence=(f"{K._n(len(done), 'converting search term')} already "
+        evidence=(f"{K._n(len(done), 'search term')} with two or more orders already "
                   f"{'has its' if len(done) == 1 else 'have their'} own exact keyword; "
                   f"{len(todo):,} more sold {K._money(sales)} at or under the account's "
-                  f"{K._pct(ctx.acos)} ACoS through broad, phrase or automatic matching "
-                  "only."),
+                  f"{K._pct(ctx.acos)} ACoS without one."),
         confirm="An exact keyword that converts was not necessarily harvested: look for "
                 "the same term negated where it was found, and for keyword creations in "
-                "the change history. Compare a harvested term's ACoS before and after the "
-                "move.",
-        tables=("search_terms", "targets"), rows=todo)
+                "the change history. A term listed here may be reaching an exact keyword "
+                "as a close variant: check what matched it. Compare a harvested term's "
+                "ACoS before and after the move.",
+        tables=("search_terms",) + (("targets",) if targets is not None else ()), rows=todo)
 
 
 def _placement(ctx: K.Context):
@@ -523,20 +532,24 @@ def _placement(ctx: K.Context):
         cell = per[r["campaign_id"]]["top" if "top" in name else "rest"]
         for k in cell:
             cell[k] += r[k]
-    wins, paid, wrong, set_on, out = 0, 0, 0, 0, []
+    wins, paid, wrong, set_on, unpaid, blind, out = 0, 0, 0, 0, 0, 0, []
     for cid, v in per.items():
         top, rest = v["top"], v["rest"]
         if min(top["clicks"], rest["clicks"]) < ctx.click_floor:
             continue
         a_top, a_rest = K._acos(top["spend"], top["ad_sales"]), \
             K._acos(rest["spend"], rest["ad_sales"])
-        modifier = (ctx.campaigns.get(cid) or {}).get("placement_top_pct") or 0.0
+        # No campaign row, or no adjustment on it: the pull does not say what
+        # is set, which is not the same as nothing being set.
+        modifier = (ctx.campaigns.get(cid) or {}).get("placement_top_pct")
         better = a_top is not None and (a_rest is None or a_top <= BETTER * a_rest)
         worse = a_rest is not None and (a_top is None or a_rest <= BETTER * a_top)
         wins += better
-        set_on += modifier > 0
-        paid += better and modifier > 0
-        wrong += worse and modifier > 0
+        blind += modifier is None
+        set_on += bool(modifier)
+        paid += better and bool(modifier)
+        unpaid += better and modifier == 0
+        wrong += worse and bool(modifier)
         out.append({"campaign": ctx.name(cid), "top_of_search_acos":
                     round(100 * a_top, 2) if a_top else None,
                     "rest_acos": round(100 * a_rest, 2) if a_rest else None,
@@ -544,19 +557,31 @@ def _placement(ctx: K.Context):
                     "top_of_search_spend": round(top["spend"], 2)})
     if not out:
         return None
+    # In use is an adjustment set anywhere; the verdict suggested is the one
+    # the whole picture supports, and none where it is mixed.
+    in_use = "yes" if set_on else "unknown" if blind else "no"
+    if not set_on:
+        suggests = "missed" if wins else "not_applicable"
+    elif paid and not wrong and not unpaid:
+        suggests = "unproven"
+    elif wrong and not paid and not unpaid:
+        suggests = "misapplied"
+    else:
+        suggests = None
     return _lead(
-        "t.placement", situation="present" if wins else "absent",
-        in_use="yes" if set_on else "no",
-        suggests="missed" if wins and not paid else "misapplied" if wrong and not wins
-        else "unproven" if paid else None if set_on else "not_applicable",
+        "t.placement", situation="present" if wins else "absent", in_use=in_use,
+        suggests=suggests,
         evidence=(f"Of {K._n(len(out), 'campaign')} with at least {ctx.click_floor} clicks "
                   f"both at top-of-search and elsewhere, top-of-search runs at under "
-                  f"{BETTER:.0%} of the rest's ACoS in {wins}, {paid} of them with a "
-                  f"top-of-search adjustment set. {set_on} have one set in all, {wrong} of "
-                  "them where top-of-search is the weaker placement."),
+                  f"{BETTER:.0%} of the rest's ACoS in {wins}: {paid} with a top-of-search "
+                  f"adjustment set and {unpaid} with none. {set_on} have one set in all, "
+                  f"{wrong} of them where top-of-search is the weaker placement."
+                  + (f" The pull does not say what is set on {blind}." if blind else "")),
         confirm="An adjustment that is set says nothing of when: the change history dates "
                 "it, and the placement's share of spend and ACoS before and after is the "
-                "test. Check the base bids came down with it.",
+                "test. Check the base bids came down with it. Where some campaigns pay "
+                "for a winning placement and others pay for a losing one, judge them "
+                "apart.",
         tables=("placements", "campaigns"),
         rows=sorted(out, key=lambda x: -x["top_of_search_spend"]))
 
@@ -596,9 +621,12 @@ def _budget_shift(ctx: K.Context):
 
 
 def _hero_focus(ctx: K.Context):
-    products = [p for p in ctx.bundle.get("products") or [] if p.get("total_sales")]
+    everything = ctx.bundle.get("products") or []
+    products = [p for p in everything if (p.get("total_sales") or 0) > 0]
     total = sum(p["total_sales"] for p in products)
-    spend = sum(p.get("spend") or 0 for p in products)
+    # Ad spend on every product, the ones that sold nothing included: they are
+    # the long tail the tactic is about.
+    spend = sum(p.get("spend") or 0 for p in everything)
     if len(products) < 5 or total <= 0 or spend <= 0:
         return None
     products.sort(key=lambda p: (-p["total_sales"], p["asin"]))
@@ -606,14 +634,15 @@ def _hero_focus(ctx: K.Context):
     sales_share = sum(p["total_sales"] for p in heroes) / total
     spend_share = sum(p.get("spend") or 0 for p in heroes) / spend
     present = sales_share >= HERO_SHARE
-    backed = spend_share >= sales_share - 0.10
+    backed = spend_share >= sales_share - 0.10 - 1e-9
     return _lead(
         "t.hero_focus", situation="present" if present else "absent",
         in_use="yes" if present and backed else "no" if present else "unknown",
         suggests=("unproven" if backed else "missed") if present else "not_applicable",
-        evidence=(f"The top {K._n(len(heroes), 'product')} of {len(products)} made "
-                  f"{sales_share:.0%} of total sales and took {spend_share:.0%} of ad "
-                  f"spend over {ctx.days} days."),
+        evidence=(f"The top {K._n(len(heroes), 'product')} of the {len(products)} that "
+                  f"sold made {sales_share:.0%} of total sales and took {spend_share:.0%} "
+                  f"of the ad spend on all {len(everything)} products over {ctx.days} "
+                  "days."),
         confirm="Check the heroes can take the spend: stock cover, Buy Box and whether "
                 "their total sales, not only their ad sales, grow with it.",
         tables=("products",),
@@ -628,9 +657,12 @@ def _branded(ctx: K.Context) -> list[dict]:
     brands = {b for b in brands if len(b) >= 3}
     if terms is None or not brands or not ctx.spend:
         return []
+    # The brand as a word of its own: "ace" is not in "bracelet".
+    named = re.compile(r"(?<![a-z0-9])(?:" + "|".join(
+        re.escape(b) for b in sorted(brands)) + r")(?![a-z0-9])")
     t = {"spend": 0.0, "ad_sales": 0.0, "clicks": 0.0}
     for r in terms:
-        if any(b in K._norm(r["query"]) for b in brands):
+        if named.search(K._norm(r["query"])):
             for k in t:
                 t[k] += r[k]
     share = t["spend"] / ctx.spend
@@ -658,30 +690,38 @@ def _conquest_products(ctx: K.Context):
     if targets is None or not products:
         return None
     own = {p["asin"].lower() for p in products}
-    rows = []
+    rows, aimed = [], 0
     for t in targets:
         found = ASIN.search(K._norm(t["text"]))
-        if found and found.group(0) not in own and t["spend"] > 0:
+        if not found:
+            continue
+        aimed += 1
+        if found.group(0) not in own:
             rows.append({"target": t["text"], "campaign": ctx.name(t.get("campaign_id")),
                          "clicks": int(t["clicks"]), "spend": round(t["spend"], 2),
                          "sales": round(t["ad_sales"], 2)})
     spend = sum(x["spend"] for x in rows)
     sales = sum(x["sales"] for x in rows)
+    if rows:
+        said = (f"{K._n(len(rows), 'product target')} on products that are not among the "
+                f"{len(own):,} in the pull spent {K._money(spend)} for {K._money(sales)} "
+                f"in sales ({K._pct(K._acos(spend, sales))} ACoS) over {ctx.days} days.")
+    elif aimed:
+        said = (f"All {K._n(aimed, 'target')} in the pull that name a product name one of "
+                f"the {len(own):,} products the account sells.")
+    else:
+        said = "No target in the pull names a product."
     return _lead(
         "t.conquest_products", situation="unknown", in_use="unknown" if rows else "no",
-        evidence=(f"{K._n(len(rows), 'product target')} on products that are not among the "
-                  f"{len(own):,} in the pull spent {K._money(spend)} for {K._money(sales)} "
-                  f"in sales ({K._pct(K._acos(spend, sales))} ACoS) over {ctx.days} days."
-                  if rows else
-                  f"Every product target in the pull is on one of the {len(own):,} products "
-                  "the account sells."),
+        evidence=said,
         confirm="The pull holds only products with activity in the window, so a product "
                 "missing from it (no sales, a parent of variations) may still be the "
                 "brand's own: check the listed products against the catalog before "
                 "calling this conquest. Whether a targeted product is weaker (higher price, lower rating) is in "
                 "the catalog and offers data, not here. Judge the ACoS against what "
                 "acquisition can afford, not the account's average.",
-        tables=("targets", "products"), rows=sorted(rows, key=lambda x: -x["spend"]))
+        tables=("targets", "products", "campaigns"),
+        rows=sorted(rows, key=lambda x: -x["spend"]))
 
 
 def _retail(ctx: K.Context) -> list[dict]:
@@ -773,37 +813,43 @@ def _funnel(ctx: K.Context) -> list[dict]:
     daily = D.in_window(ctx.bundle.get("campaign_daily"), ctx.bundle)
     if not daily or not ctx.campaigns or not ctx.spend:
         return []
-    kinds = {"display": {"spend": 0.0, "ad_sales": 0.0}, "brands": {"spend": 0.0, "ad_sales": 0.0}}
+    kinds = {k: {"spend": 0.0, "ad_sales": 0.0} for k in ("display", "brands", "untyped")}
     for r in daily:
         ad_type = ((ctx.campaigns.get(r["campaign_id"]) or {}).get("ad_type") or "").lower()
-        kind = "display" if "display" in ad_type else "brands" if "brand" in ad_type else None
+        kind = "display" if "display" in ad_type else "brands" if "brand" in ad_type \
+            else None if "product" in ad_type else "untyped"
         if kind:
             kinds[kind]["spend"] += r["spend"]
             kinds[kind]["ad_sales"] += r["ad_sales"]
-    sd, sb = kinds["display"], kinds["brands"]
+    sd, sb, untyped = kinds["display"], kinds["brands"], kinds["untyped"]
+
     def took(name: str, v: dict) -> str:
         if v["spend"] <= 0:
             return f"{name} took no ad spend"
         return (f"{name} took {v['spend'] / ctx.spend:.0%} of ad spend ({K._money(v['spend'])}, "
                 f"{K._pct(K._acos(v['spend'], v['ad_sales']))} ACoS)")
 
-    said = (f"{took('Sponsored Display', sd)} and {took('Sponsored Brands', sb)} over "
-            f"{ctx.days} days.").replace("and Sponsored Brands took", "and Sponsored Brands")
+    said = f"{took('Sponsored Display', sd)}; {took('Sponsored Brands', sb)}, over " \
+           f"{ctx.days} days."
+    if untyped["spend"] > 0:
+        said += (f" {untyped['spend'] / ctx.spend:.0%} of ad spend is on campaigns whose ad "
+                 "type the pull does not give.")
     tables = ("campaign_daily", "campaigns")
+    # Spend by ad type is a fact; what it is aimed at is not in the pull, and
+    # neither is DSP, so neither tactic is called in use or not from here.
     return [
-        _lead("t.remarket", situation="unknown", in_use="yes" if sd["spend"] > 0 else "no",
-              evidence=said,
+        _lead("t.remarket", situation="unknown", in_use="unknown", evidence=said,
               confirm="Display spend is remarketing only if it is aimed at viewers and "
                       "past shoppers: read the campaigns' targeting. Its attributed sales "
                       "count views as well as clicks, so judge it on new-to-brand orders "
-                      "or a holdout. DSP is not in this pull.",
+                      "or a holdout. DSP is not in this pull: no display spend here does "
+                      "not mean no remarketing.",
               tables=tables),
-        _lead("t.upper_funnel", situation="unknown",
-              in_use="yes" if sd["spend"] > 0 else "unknown" if sb["spend"] > 0 else "no",
-              evidence=said,
+        _lead("t.upper_funnel", situation="unknown", in_use="unknown", evidence=said,
               confirm="Whether search demand is capped is in impression share and search "
-                      "query volume. Sponsored Brands is upper-funnel only where it is "
-                      "video or aimed at category terms; DSP is not in this pull.",
+                      "query volume. Display and Sponsored Brands are upper-funnel only "
+                      "where they are video or aimed at shoppers who have not searched "
+                      "for the brand; DSP is not in this pull.",
               tables=tables)]
 
 
@@ -814,19 +860,29 @@ def _tacos_guard(ctx: K.Context):
     days = sorted({r["date"] for r in rows})
     mid = days[len(days) // 2]
     keys = ("spend", "ad_sales", "total_sales")
-    first = D.totals([r for r in rows if r["date"] < mid], keys)
-    second = D.totals([r for r in rows if r["date"] >= mid], keys)
+    early, late = [d for d in days if d < mid], [d for d in days if d >= mid]
+    # Per day, so a half with a day more or a day missing is not growth.
+    first = {k: v / len(early) for k, v in D.totals(
+        [r for r in rows if r["date"] < mid], keys).items()}
+    second = {k: v / len(late) for k, v in D.totals(
+        [r for r in rows if r["date"] >= mid], keys).items()}
     if min(first.values()) <= 0 or second["total_sales"] <= 0:
         return None
     ad, total, spend = (second[k] / first[k] - 1 for k in ("ad_sales", "total_sales", "spend"))
-    present = ad >= GROWTH and total < ad / 3
-    held = spend <= HELD
+    # In dollars: ads that only add sales lift the total by all they gained,
+    # whatever share of sales they are. The total "does not follow" when it
+    # rose by less than half of what ad sales rose by.
+    gained = second["ad_sales"] - first["ad_sales"]
+    followed = second["total_sales"] - first["total_sales"]
+    present = ad >= GROWTH and followed < FOLLOW * gained
+    held = spend <= HELD + 1e-9
     return _lead(
         "t.tacos_guard", situation="present" if present else "absent",
         in_use=("yes" if held else "no") if present else "unknown",
         suggests=("unproven" if held else "missed") if present else "not_applicable",
-        evidence=(f"Second half of the window against the first: ad sales {ad:+.0%}, total "
-                  f"sales {total:+.0%}, ad spend {spend:+.0%}. TACoS went from "
+        evidence=(f"Second half of the window against the first, per day: ad sales "
+                  f"{ad:+.0%} ({K._money(gained)} a day), total sales {total:+.0%} "
+                  f"({K._money(followed)} a day), ad spend {spend:+.0%}. TACoS went from "
                   f"{first['spend'] / first['total_sales']:.1%} to "
                   f"{second['spend'] / second['total_sales']:.1%}."),
         confirm="Two halves of one window can differ for the season, a deal, a stockout "
@@ -868,7 +924,7 @@ def _restructure(ctx: K.Context):
                 "controlled: check whether the same search term is bought by several ad "
                 "groups at different prices. Whether campaigns mix products is in the "
                 "advertised-product report, not this pull.",
-        tables=("targets",), rows=sorted(mixed, key=lambda x: -x["spend"]))
+        tables=("targets", "campaigns"), rows=sorted(mixed, key=lambda x: -x["spend"]))
 
 
 READERS = (_cut_bleeders, _bid_to_target, _harvest, _placement, _budget_shift, _hero_focus,
@@ -894,7 +950,8 @@ def read(bundle: dict) -> dict:
     seen = {lead["tactic"] for lead in leads}
     return {"leads": leads,
             "not_read": [{"tactic": t.key, "title": t.title,
-                          "why": t.unseen or "the platform's pull does not hold what this "
-                                             "needs; pull it yourself",
+                          "why": t.unseen or "the platform's first reading made no call on "
+                                             "this: its pull holds too little for it, or "
+                                             "not the data it needs. Read it yourself",
                           "look": t.look, "footprint": t.footprint}
                          for t in TACTICS if t.key not in seen]}

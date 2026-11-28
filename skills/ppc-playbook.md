@@ -38,11 +38,39 @@ tactic to praise. You ask the same two questions of the data for every one.
   ramp on a two-year-old product, a top-of-search premium where top-of-search
   converts no better.
 - `not_applicable` — no situation, no action. Say what you looked at.
-- `not_assessed` — the connected data cannot show it. The platform adds these
-  itself; you never write one for a tactic the data can reach.
+- `not_assessed` — it could not be checked. For a tactic the connected source
+  cannot reach, the platform writes this itself, in its own words: do not
+  write those entries. For a tactic the source says it offers, you may write
+  it only when you asked and the account has no such data (no hourly rows, no
+  Brand Analytics for a vendor). Then add `tried`: what you asked the source
+  for and what came back.
 
 Finding that an account uses three tactics out of 28 is a complete answer. Do
 not pad. A healthy account has many `not_applicable`.
+
+**`not_applicable` is a finding, not a way out.** It says you looked and the
+situation is not there. If you could not look, the verdict is `not_assessed`
+with what you tried: telling an owner a tactic "does not apply" when nobody
+could check is a false statement on their page.
+
+## What each verdict rests on
+
+Every verdict except `not_applicable` and `not_assessed` names, in `claims`, a
+claim that rests on **the account's own data**: its evidence cites a receipt
+or the platform's pull. A published source or the owner's answer shows nothing
+about what the account does, so it cannot carry a verdict (it can sit beside
+the claim that does). The claim's `kind` must fit the verdict:
+
+| Verdict | Kind of claim that carries it | Also needs |
+|---|---|---|
+| `working` | `works` | `test: {method, result}` |
+| `not_working` | `fix` or `risk` | `test: {method, result}` |
+| `missed` | `opportunity`, `fix` or `risk` | |
+| `misapplied` | `fix` or `risk` | |
+| `unproven` | any kind that shows it in use | |
+
+The money printed beside a tactic is the `monthly_usd` of the claim that
+carries its verdict, not of anything else it cites.
 
 ## "In use" is an action, not a state
 
@@ -121,17 +149,24 @@ Strategies are read **upward** from the tactics in use, never asserted:
    `primary`. Up to two more go in `also`.
 3. The platform refuses a strategy that no tactic in use serves.
 
+One strategy, expanding to other channels and marketplaces (`s.expansion`),
+cannot be read from one account at all: every tactic that serves it lies
+outside the account. Do not name it; if it matters, put it in `questions`.
+
 Then set it beside what the owner wants. Ask early (`ask_chairman`): *what are
 you optimising for this year: growth, profit, rank, new customers?* Their
-answer is an `owner_inputs` entry; `goal_owner` is its index.
+answer is an `owner_inputs` entry; `goal_owner` is its index. The page quotes
+that answer in the owner's own words: you do not write the goal yourself, and
+a `goal` field is refused.
 
 - `fit: "matches"` — the account is built for the goal.
 - `fit: "conflicts"` — it is built for something else. This is frequently the
   most valuable finding in the audit: "you want new customers; your account is
   built to cut waste."
-- `fit: "unknown"` — the owner has not said. Put the question in `questions`.
-  Never guess a goal, and never read one from a target somebody typed into a
-  tool.
+- `fit: "unknown"` — the owner has not said, or no tactic is in use so there is
+  no strategy to compare. Leave `goal_owner` out and put the question in
+  `questions`. Never guess a goal, and never read one from a target somebody
+  typed into a tool.
 
 ## What to write
 
@@ -139,19 +174,25 @@ answer is an `owner_inputs` entry; `goal_owner` is its index.
 "playbook": {
   "strategy": {"primary": "s.efficiency", "also": ["s.profitability"],
                "why": "what in the account shows this is how it is run",
-               "goal": "what the owner said they want", "goal_owner": 0,
+               "goal_owner": 0,
                "fit": "conflicts", "fit_why": "why, in a sentence"},
   "tactics": [
     {"id": "t.cut_bleeders", "verdict": "working", "claims": ["C6"],
-     "why": "Wasted clicks fell from 4.1% to 0.7% of spend after 38 negatives were added"},
+     "why": "Where keywords that spend without selling were paused, wasted clicks are 0.7% of spend; where none was, 4.1%"},
     {"id": "t.daypart", "verdict": "not_applicable",
-     "why": "Conversion by hour stays within 2 points all day"}
+     "why": "Conversion by hour stays within 2 points all day"},
+    {"id": "t.conquest_terms", "verdict": "not_assessed",
+     "why": "The account has no search query performance data",
+     "tried": "Asked for search query performance for the 60 days: no rows came back"}
   ]
 }
 ```
 
 `why` is one sentence the owner reads, with the number in it, in their words:
-the thing that happens in their account, never the tactic's name.
+the thing that happens in their account, never the tactic's name. `why`,
+`tried`, the strategy's `why` and `fit_why` are each **one line of plain
+text**: a line break or a control character is refused, because the pages
+print them as they are.
 
 **Never name a brand, a competitor, a product line or a person in a tactic's
 `why` beyond what the account's own data calls them, and never add one to the
@@ -160,16 +201,24 @@ playbook itself.**
 ## What the platform refuses
 
 - No `playbook`, or a tactic the data can reach left without a verdict.
-- `working` or `not_working` without a tested, data-backed claim.
-- `missed` or `misapplied` without the claim that says what to change;
-  `unproven` without the claim that shows it in use.
-- `not_assessed` on a tactic the data can reach, or any other verdict on one
-  it cannot.
-- A strategy no tactic in use serves; a `fit` other than `unknown` without the
-  owner's own answer behind it.
+- Any verdict but `not_applicable` and `not_assessed` without a claim of the
+  right kind that rests on the account's data (the table above).
+- `working` or `not_working` whose claim carries no test.
+- `not_assessed` on a tactic the source offers, without `tried`; any other
+  verdict on a tactic the source cannot reach.
+- A strategy no tactic in use serves, a strategy named twice, or `s.expansion`.
+- A `fit` of matches or conflicts without `goal_owner`, or with no strategy
+  named; a `goal` written by you.
+- A line break or control character in `why`, `tried` or `fit_why`.
 
-A `missed` tactic worth $1,000 a month or more is a load-bearing claim like any
-other: it needs its test and a move in the plan.
+The claims behind `working` and `not_working` verdicts are load-bearing: the
+reviewer must re-derive them, whatever their dollar value. A claim worth
+$1,000 a month or more needs its test like any other, and if it is a `fix` or
+an `opportunity`, a move in the plan that acts on it.
+
+Cite the change history like any other pull: its columns (what changed, from
+what, to what, when) and budget usage's are Amazon's records and are accepted
+as evidence.
 
 ## The strategies
 
@@ -224,7 +273,7 @@ proves it is working. *Needs* is the data without which the platform marks it
 - **Serves:** `s.profitability`.
 - **Where the situation shows:** fees and price by product: the spread of what an order earns after Amazon.
 - **In use when you see:** ACoS by product that follows what each can afford, not one account-wide number.
-- **Proves it:** ad spend on each product at or under its own break-even, with the owner's cost.
+- **Proves it:** ad spend on each product at or under the break-even its fees allow, across the range of product costs.
 - **Needs:** Amazon's referral and fulfilment fees, ad performance by campaign, ad group and ad type. Sharper with: customer returns and return reasons, the catalog: what is sold, category, price, rating.
 
 ### `t.harvest` — Harvest converting search terms
@@ -462,11 +511,11 @@ proves it is working. *Needs* is the data without which the platform marks it
 - **When:** the account is reviewed on a regular cadence.
 - **Do:** report against its goals with what changed and why.
 - **Serves:** `s.measurement`.
-- **Cannot be read from the account:** how an account is reviewed is how its managers work, and is not recorded in the account; ask the owner. The platform marks it `not_assessed`.
+- **Cannot be read from the account:** how an account is reviewed is how its managers work, and is not recorded in the account. The platform marks it `not_assessed`.
 
 ### `t.new_channel` — Take proven products to the next channel
 
 - **When:** the brand sells on one marketplace or in one country.
 - **Do:** start on the next with the products that already sell.
 - **Serves:** `s.expansion`.
-- **Cannot be read from the account:** an audit reads one account in one marketplace, so other marketplaces and channels are not in its data; ask the owner. The platform marks it `not_assessed`.
+- **Cannot be read from the account:** an audit reads one account in one marketplace, so other marketplaces and channels are not in its data. The platform marks it `not_assessed`.

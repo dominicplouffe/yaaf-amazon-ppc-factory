@@ -31,6 +31,7 @@ from datetime import date
 from amazon_ppc.contract import (
     CRITERIA_TITLES,
     FIT_SAYS,
+    _close,
     claims_by_id,
     owner_worry,
     playbook_view,
@@ -156,7 +157,7 @@ def render(report: dict, reviewed: bool = False) -> str:
         f'<ul class="claims">{top}</ul>'
         f'<p class="note"><strong>More money:</strong> {_e(a["scale"])}</p>'
         + (f'<p class="note"><strong>You told us what worries you most:</strong> '
-           f'{_e(worry["said"])} <strong>What the data says:</strong> '
+           f'{_e(worry["said"])} <strong>{_e(worry["label"])}:</strong> '
            f'{_e(worry["response"])}</p>' if worry else "") +
         f'<p class="source">{_e(src)}</p>'))
     biz = report["business"]
@@ -180,20 +181,23 @@ def render(report: dict, reviewed: bool = False) -> str:
     if view:
         named = view["strategies"]
         head = named[0].title if named else "No one strategy shows in the data"
-        goal = f"You told us you want: {view['goal']} " if view["goal"] else ""
+        also = ("Also: " + "; ".join(s.title for s in named[1:]) + ". "
+                if len(named) > 1 else "")
+        goal = f"You told us you want: {_close(view['goal'])} " if view["goal"] else ""
         items, held_back = [], 0
         for verdict, label in PLAYBOOK_GROUPS:
             held_back += max(0, len(view["groups"][verdict]) - MAX_PLAYS_PER_GROUP)
             for x in view["groups"][verdict][:MAX_PLAYS_PER_GROUP]:
-                worth = f" About {_money(x['monthly_usd'])} a month." if x["monthly_usd"] else ""
+                worth = (f" About {_money(x['monthly_usd'])} a month."
+                         if x["monthly_usd"] and x["monthly_usd"] >= 0.5 else "")
                 items.append(f"<li><strong>{_e(label)}: {_e(x['title'])}.</strong> "
-                             f"{_e(x['why'])}.{_e(worth)}</li>")
+                             f"{_e(_close(x['why']))}{_e(worth)}</li>")
         skipped = len(view["groups"]["not_applicable"]) + len(view["groups"]["not_assessed"])
         slides.append(_slide(
             f'<p class="kicker">How this account is run</p><h2>{_e(head)}</h2>'
-            f'<p class="lede">{_e(view["why"])}</p>'
+            f'<p class="lede">{_e(also)}{_e(_close(view["why"]))}</p>'
             f'<p class="note">{_e(goal)}<strong>{_e(FIT_SAYS[view["fit"]])}</strong> '
-            f'{_e(view["fit_why"])}</p>'
+            f'{_e(_close(view["fit_why"]))}</p>'
             + (f'<ul class="plain">{"".join(items)}</ul>' if items else "")
             + (f'<p class="source">{held_back} more of these are in the workbook, with '
                "every tactic we checked.</p>" if held_back else "")
@@ -277,7 +281,10 @@ def render(report: dict, reviewed: bool = False) -> str:
                "platform and recorded; nothing typed into an advertising tool was used. "
                "Each finding was tested against the alternatives before it was written. ")
     review = ("A separate reviewer re-derived every number worth $1,000 a month or more and "
-              "graded the audit on " + ", ".join(CRITERIA_TITLES.values()).lower() + "."
+              "graded the audit on " + ", ".join(
+                  title for key, title in CRITERIA_TITLES.items()
+                  # An audit accepted before the playbook was never graded on it.
+                  if key != "R11" or view).lower() + "."
               if reviewed else "This draft has not been reviewed yet.")
     slides.append(_slide('<p class="kicker">How this audit was made</p>'
                          f'<h2>Where the numbers come from</h2><p class="lede">{_e(checked)}'

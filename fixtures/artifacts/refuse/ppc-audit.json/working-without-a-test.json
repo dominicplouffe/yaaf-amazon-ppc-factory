@@ -14,7 +14,7 @@
   "scale": "About $1,800 more a month fits.",
   "worry": {
    "owner": 1,
-   "response": "It is not. Wasted clicks are 0.7% of spend, down from 4.1%. The money you are losing is the sales two of your best campaigns miss after 14:00.",
+   "response": "It is not. Wasted clicks are 0.7% of spend where the account prunes its keywords. The money you are losing is the sales two of your best campaigns miss after 14:00.",
    "claims": [
     "C6",
     "C8"
@@ -177,25 +177,26 @@
    "kind": "works",
    "area": "campaigns",
    "confidence": "high",
-   "statement": "Search terms past 13 clicks with no order took 0.7% of spend in October, down from 4.1% in August, before 38 negatives were added.",
+   "statement": "In the 8 campaigns where keywords with 13 or more clicks and no order have been paused, search terms with no order take 0.7% of spend; in the 2 campaigns where none has been paused they take 4.1%.",
    "evidence": [
     {
      "fields": [
       "search_term",
+      "campaign_id",
       "clicks",
       "cost",
       "orders",
-      "date"
+      "state"
      ],
      "script": "analysis/waste.py",
      "artifact": "ppc-data.json"
     }
    ],
    "test": {
-    "method": "wasted share of spend 30 days before against 30 days after the negatives; sales on the same campaigns compared",
-    "result": "waste fell from 4.1% to 0.7% while sales rose 3%"
+    "method": "wasted share of spend in the 8 campaigns with paused zero-order keywords against the 2 with none, same 60 days, 9,600 clicks in all",
+    "result": "0.7% against 4.1%; the gap holds in each half of the window"
    },
-   "falsifier": "waste back above 3% of spend next month"
+   "falsifier": "the two groups' wasted share within a point of each other next month"
   },
   {
    "id": "C7",
@@ -242,10 +243,10 @@
   },
   {
    "id": "C9",
-   "kind": "context",
+   "kind": "fix",
    "area": "campaigns",
    "confidence": "medium",
-   "statement": "All 10 campaigns carry a 50% top-of-search adjustment; top-of-search runs at the same 22% ACoS as the other placements on 4,500 clicks.",
+   "statement": "All 10 campaigns carry a 50% top-of-search adjustment, and top-of-search runs at the same 22% ACoS as the other placements on 4,500 clicks: the premium buys nothing.",
    "evidence": [
     {
      "fields": [
@@ -377,8 +378,7 @@
    "also": [
     "s.profitability"
    ],
-   "why": "The account's work in the window is cutting wasted clicks and paying a premium for top-of-search; nothing in it reaches for new customers.",
-   "goal": "Growth in new customers, at break-even on the first order.",
+   "why": "The account's work in the window is pausing keywords that spend without selling and paying a premium for top-of-search; nothing in it reaches for new customers.",
    "goal_owner": 0,
    "fit": "conflicts",
    "fit_why": "You want new customers, and the account is built to cut waste: it harvests no new terms and lets its two best campaigns run out of budget by 14:00."
@@ -387,7 +387,7 @@
    {
     "id": "t.cut_bleeders",
     "verdict": "working",
-    "why": "Wasted clicks fell from 4.1% to 0.7% of spend after 38 negatives were added, and sales held",
+    "why": "Where keywords that spend without selling have been paused, wasted clicks are 0.7% of spend; where none has been, 4.1%",
     "claims": [
      "C4"
     ]
@@ -410,8 +410,8 @@
    },
    {
     "id": "t.placement",
-    "verdict": "unproven",
-    "why": "Every campaign pays 50% more for top-of-search, which converts no better than the rest; the adjustment is older than the change history",
+    "verdict": "misapplied",
+    "why": "Every campaign pays 50% more for top-of-search, which converts no better than the rest",
     "claims": [
      "C9"
     ]

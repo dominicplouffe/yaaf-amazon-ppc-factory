@@ -33,6 +33,10 @@ def test_the_table_holds_together():
         # read it, or it says why not.
         assert bool(t.unseen) != bool(t.needs and t.look and t.footprint and t.proof), t.key
     assert served == set(P.BY_STRATEGY), "a strategy no tactic serves can never be named"
+    # ...and nor can one served only by tactics outside the account. That is
+    # true of expansion to other channels, and the gate says so when asked.
+    seen = {s for t in P.TACTICS if not t.unseen for s in t.strategies}
+    assert set(P.BY_STRATEGY) - seen == {"s.expansion"}
 
 
 def test_the_skill_and_the_brief_name_every_tactic_and_strategy():
@@ -245,8 +249,15 @@ def test_display_spend_shows_and_a_thin_pull_is_read_without_raising():
                  {"campaign_id": "2", "name": "SD", "ad_type": "sponsoredDisplay",
                   "state": "enabled"}]
     leads = _leads(_bundle(campaign_daily=daily, campaigns=campaigns))
-    assert leads["t.remarket"]["in_use"] == "yes"
-    assert "50% of ad spend" in leads["t.remarket"]["evidence"]
+    # Spend by ad type is a fact. What it is aimed at, and DSP, are not in the
+    # pull: neither tactic is called in use or not from here.
+    assert "Sponsored Display took 50% of ad spend" in leads["t.remarket"]["evidence"]
+    assert leads["t.remarket"]["in_use"] == leads["t.upper_funnel"]["in_use"] == "unknown"
+    # An ad type the pull does not give is said, not counted as "no display".
+    campaigns[1]["ad_type"] = "unknown"
+    said = _leads(_bundle(campaign_daily=daily, campaigns=campaigns))["t.remarket"]["evidence"]
+    assert "Sponsored Display took no ad spend" in said
+    assert "50% of ad spend is on campaigns whose ad type the pull does not give" in said
     # Nothing but a daily total: every tactic is listed, none invented.
     thin = D.validate({"window": {"start": days[0], "end": days[-1]},
                        "account_daily": [{"date": d, "spend": 1, "ad_sales": 0,
@@ -296,6 +307,120 @@ def test_harvesting_is_unknown_when_the_pull_cannot_show_an_exact_keyword():
     assert (lead["situation"], lead["in_use"], lead["suggests"]) == ("present", "unknown", None)
     known = _leads(_bundle(search_terms=[{**term, "match_type": "broad"}]))["t.harvest"]
     assert (known["in_use"], known["suggests"]) == ("no", "missed")
-    kept = _leads(_bundle(search_terms=[term], targets=[
+    red = {**term, "query": "red widget", "match_type": "exact", "matched": "red widget"}
+    kept = _leads(_bundle(search_terms=[term, red], targets=[
         _target("k1", "g1", "red widget", "exact")]))["t.harvest"]
     assert (kept["in_use"], kept["suggests"]) == ("yes", "unproven")
+    assert kept["evidence"].startswith("1 search term with two or more orders already has")
+    # A keyword list with no match types shows nothing either.
+    blind = _leads(_bundle(search_terms=[term], targets=[
+        _target("k1", "g1", "widget", "keyword")]))["t.harvest"]
+    assert (blind["in_use"], blind["suggests"]) == ("unknown", None)
+
+
+def test_a_search_term_is_counted_as_harvested_or_not_never_both():
+    """A close variant bought through another exact keyword, and a term whose
+    exact keyword is paused, do not have their own: each is counted once."""
+    variant = {"query": "blue widgets", "campaign_id": "1", "ad_group_id": "g1",
+               "impressions": 9000, "clicks": 80, "spend": 60, "ad_sales": 500,
+               "ad_orders": 12, "match_type": "exact", "matched": "blue widget"}
+    lead = _leads(_bundle(search_terms=[variant]))["t.harvest"]
+    assert lead["evidence"].startswith("0 search terms with two or more orders already have")
+    assert [r["query"] for r in lead["rows"]] == ["blue widgets"]
+    paused = _leads(_bundle(search_terms=[{**variant, "match_type": "broad"}], targets=[
+        _target("k1", "g1", "blue widgets", "exact", state="paused")]))["t.harvest"]
+    assert (paused["in_use"], paused["suggests"]) == ("no", "missed")
+    # On the synthetic account the count is of search terms, not keywords.
+    harvested = _leads(_pulled())["t.harvest"]["evidence"]
+    assert harvested.startswith("81 search terms with two or more orders")
+
+
+def test_ad_growth_that_adds_to_total_sales_is_not_a_missed_guard():
+    """Ads are a tenth of sales and grow 30%, every dollar of it new: total
+    sales rose by all that ads gained, whatever the percentages say."""
+    days = [(date(2026, 9, 1) + timedelta(days=i)).isoformat() for i in range(60)]
+
+    def daily(total_after, skip=None):
+        return [{"date": d, "spend": 100 if i < 30 else 130,
+                 "ad_sales": 500 if i < 30 else 650, "ad_orders": 20,
+                 "total_sales": 5000 if i < 30 else total_after}
+                for i, d in enumerate(days) if i != skip]
+
+    grown = _leads(_bundle(account_daily=daily(5150)))["t.tacos_guard"]
+    assert (grown["situation"], grown["suggests"]) == ("absent", None)
+    replaced = _leads(_bundle(account_daily=daily(5040)))["t.tacos_guard"]
+    assert (replaced["situation"], replaced["suggests"]) == ("present", "missed")
+    # A day with no row in one half is not growth.
+    flat = [{"date": d, "spend": 100, "ad_sales": 500, "ad_orders": 20, "total_sales": 5000}
+            for i, d in enumerate(days) if i != 3]
+    assert "ad sales +0%" in _leads(_bundle(account_daily=flat))["t.tacos_guard"]["evidence"]
+
+
+def test_ad_spend_on_products_that_sold_nothing_still_counts():
+    products = [{"asin": "B0AAAAAAA0", "total_sales": 50_000, "spend": 300}] + \
+               [{"asin": f"B0AAAAAAA{i}", "total_sales": 2_000, "spend": 10}
+                for i in range(1, 5)] + \
+               [{"asin": f"B0BBBBBBB{i}", "total_sales": 0, "spend": 2_000} for i in range(5)]
+    lead = _leads(_bundle(products=products))["t.hero_focus"]
+    assert (lead["in_use"], lead["suggests"]) == ("no", "missed")
+    assert "took 3% of the ad spend on all 10 products" in lead["evidence"]
+
+
+def test_placements_that_pull_both_ways_get_no_single_verdict():
+    def rows(cid, top_sales):
+        return [{"campaign_id": cid, "placement": name, "impressions": 9000, "clicks": 300,
+                 "spend": 300, "ad_sales": sales, "ad_orders": 30}
+                for name, sales in (("Top of Search on-Amazon", top_sales),
+                                    ("Detail Page on-Amazon", 1500))]
+
+    def campaign(cid, pct):
+        return {"campaign_id": cid, "name": f"C{cid}", "ad_type": "sponsoredProducts",
+                "state": "enabled", "placement_top_pct": pct}
+
+    # Top-of-search wins unpaid in one campaign and is paid for where it loses
+    # in another: in use, and neither "missed" nor "unproven" says it.
+    mixed = _leads(_bundle(placements=rows("1", 3000) + rows("2", 600),
+                           campaigns=[campaign("1", 0), campaign("2", 50)]))["t.placement"]
+    assert (mixed["situation"], mixed["in_use"], mixed["suggests"]) == ("present", "yes", None)
+    assert "1 with none" in mixed["evidence"] and "judge them apart" in mixed["confirm"]
+    # No adjustment in the pull is not "none set".
+    blind = _leads(_bundle(placements=rows("1", 3000),
+                           campaigns=[campaign("1", None)]))["t.placement"]
+    assert (blind["in_use"], blind["suggests"]) == ("unknown", None)
+    absent = _leads(_bundle(placements=rows("9", 3000),
+                            campaigns=[campaign("1", 0)]))["t.placement"]
+    assert (absent["in_use"], absent["suggests"]) == ("unknown", None)
+
+
+def test_a_brand_is_a_word_and_a_product_target_is_counted_whatever_it_spent():
+    term = {"campaign_id": "1", "ad_group_id": "g1", "impressions": 9000, "clicks": 80,
+            "spend": 60, "ad_sales": 500, "ad_orders": 12}
+    campaigns = [{"campaign_id": "1", "name": "One", "ad_type": "sponsoredProducts",
+                  "state": "enabled", "brand_name": "Ace"}]
+    words = [{**term, "query": q} for q in ("gold bracelet", "space heater", "replacement")]
+    lead = _leads(_bundle(search_terms=words, campaigns=campaigns))["t.brand_defense"]
+    assert lead["in_use"] == "no" and lead["evidence"].startswith("No ad spend went to")
+    named = _leads(_bundle(search_terms=words + [{**term, "query": "ace bracelet"}],
+                           campaigns=campaigns))["t.brand_defense"]
+    assert named["in_use"] == "yes" and "$60" in named["evidence"]
+    # A competitor's product targeted with no spend yet is still a target on a
+    # product the account does not sell; a category target names no product.
+    products = [{"asin": "B0AAAAAAA1"}]
+    idle = _target("t1", "g9", 'asin="B0ZZZZZZZ9"', "target", spend=0, clicks=0, ad_sales=0)
+    lead = _leads(_bundle(targets=[idle], products=products))["t.conquest_products"]
+    assert lead["in_use"] == "unknown" and len(lead["rows"]) == 1
+    category = _target("t2", "g9", 'category="widgets"', "target")
+    lead = _leads(_bundle(targets=[category], products=products))["t.conquest_products"]
+    assert lead["evidence"] == "No target in the pull names a product."
+
+
+def test_a_tactic_the_reading_made_no_call_on_is_not_said_to_be_missing_from_the_pull():
+    result = P.read(_pulled())  # two products: too few to judge heroes, though they are there
+    why = {x["tactic"]: x["why"] for x in result["not_read"]}
+    assert "made no call" in why["t.hero_focus"] and "Read it yourself" in why["t.hero_focus"]
+    # With no keyword list, the waste lead does not speak for it or cite it.
+    term = {"query": "free widget", "campaign_id": "1", "ad_group_id": "g1",
+            "impressions": 9000, "clicks": 200, "spend": 220, "ad_sales": 0, "ad_orders": 0}
+    lead = _leads(_bundle(search_terms=[term]))["t.cut_bleeders"]
+    assert "The keyword list is not in the pull." in lead["evidence"]
+    assert "bid" not in lead["fields"] and "campaign_name" in lead["fields"]

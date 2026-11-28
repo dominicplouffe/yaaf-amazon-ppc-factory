@@ -201,8 +201,12 @@ class AmazonPPC(FactoryPlugin):
             usd = (claims.get(cid) or {}).get("monthly_usd")
             load_bearing[cid] = usd if isinstance(usd, (int, float)) \
                 and not isinstance(usd, bool) else None
-        return Accept(data=json.dumps(audit, indent=2, ensure_ascii=False).encode("utf-8"),
-                      load_bearing=load_bearing)
+        try:
+            stored = json.dumps(audit, indent=2, ensure_ascii=False).encode("utf-8")
+        except UnicodeEncodeError:
+            return Refuse([f"{C.REPORT} holds text that is not valid Unicode (half of a "
+                           "surrogate pair, usually a cut-off emoji): remove it"])
+        return Accept(data=stored, load_bearing=load_bearing)
 
     @hook.check_review(C.REVIEW)
     def check_review(self, ctx, review, subject):

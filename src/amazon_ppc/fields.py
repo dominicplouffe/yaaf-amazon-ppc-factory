@@ -50,6 +50,14 @@ AMAZON = tuple(re.compile(p) for p in (
     r"placement_bid_adjustment|bid_adjustment|percentage|site|"
     r"query|search_term|search_query|asin|sku|parent_asin|marketplace|"
     r"market_place|currency|date|start_date|end_date|hour|time_window_start)$",
+    # Change history (Amazon Ads): what was changed, from what, to what, when
+    r"^(change_?type|changed_?at|change_(date|time)|timestamp|event_?type|entity_?type|"
+    r"entity_?id|previous_?value|old_?value|new_?value|predefined_target)$",
+    r"^(creation_?date(_?time)?|created_(at|date)|last_updated_?(at|date)(_?time)?)$",
+    # Budget usage and what running out of budget missed
+    r"^(budget_usage(_percent(age)?)?|usage_percent(age)?|usage_updated_timestamp|"
+    r"percent_time_in_budget|(suggested|recommended)_budget|"
+    r"(estimated_)?missed_(sales|impressions|clicks)(_lower|_upper)?)$",
     # Brand Analytics search query performance
     r"^(search_query_(volume|score)|(total|market|brand|asin)_(query_)?"
     r"(impressions?|clicks|cart_adds|basket_adds|purchases)(_count|_share|_rate|"

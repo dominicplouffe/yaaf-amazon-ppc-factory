@@ -17,7 +17,9 @@ it, and tells him exactly what to do about it.
    month fits at today's ACoS; here is where").
    If the owner told you what worries them most, answer it here too, in
    `answer.worry`: what the data says about that one thing, in a sentence or
-   two, even when the answer is "that part is fine". It sits under the top
+   two, even when the answer is "that part is fine", with the claims that show
+   it from the account's data. If the connected data cannot tell, say so
+   plainly with `"answered": false` and no claims. It sits under the top
    three; it never replaces them.
 2. **Your business, as the data shows it.** The portrait, and what good looks
    like for *this* business: the ACoS / TACoS band it can afford by job, beside

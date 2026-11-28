@@ -37,11 +37,13 @@ checked.
 | R8 | **Executable** | A recommendation without entity, today's value, new value, why that number, week, check-in and stop rule; manual bid changes on an account the owner says a tool bids for, with nothing said about how they survive it |
 | R9 | **Honest** | Padding; a healthy area not said to be healthy; a tier filled beyond the evidence; not-covered areas missing |
 | R10 | **Tells a story** | No front-loaded answer; chapters without a takeaway; jargon instead of plain English; the owner named what worries them most (`owner_inputs`) and `answer.worry` does not answer it from the data |
-| R11 | **Reads the playbook** | A tactic called working or not working without a before and after (or a comparison inside the account) that survives stock, price, Buy Box, deals and season; "in use" read from a snapshot when the change history was available; a missed tactic whose situation is not in the data; a strategy the tactics in use do not add up to; a goal the owner never stated |
+| R11 | **Reads the playbook** | A tactic called working or not working without a before and after (or a comparison inside the account) that survives stock, price, Buy Box, deals and season; "in use" read from a snapshot when the change history was available; a missed tactic whose situation is not in the data; a strategy the tactics in use do not add up to; a tactic marked not applicable or not assessed when the data to judge it was there; `goal_owner` pointing at an answer that does not state what the owner wants |
 
 For R11, open `playbook` in the audit and take the verdicts worth the most
 first. For each `working` and `not_working`, re-run the test its claim names.
-For each `missed`, check the situation is really there. Read the strategy
+For each `missed`, check the situation is really there. Sample the
+`not_applicable` and `not_assessed` ones: is the reason true, and for
+`not_assessed`, did the pull in `tried` really come back empty? Read the strategy
 against the list of tactics in use: would you have named the same one? An
 honest `unproven` passes; a confident `working` on thin evidence does not.
 

@@ -54,6 +54,16 @@
    "matches": true
   },
   {
+   "claim": "C6",
+   "value": 0,
+   "matches": true
+  },
+  {
+   "claim": "C8",
+   "value": 900,
+   "matches": true
+  },
+  {
    "claim": "C2",
    "value": 0,
    "matches": true

@@ -163,6 +163,7 @@ different: it is their statement, labelled as such.
 
 If a source does not offer the data a question needs, the question goes in
 `not_covered` with what would answer it. If the data is offered but comes back
-empty, say what you asked and what came back. Never fill a gap from general
+empty, say what you asked and what came back (for a playbook tactic, that is
+verdict `not_assessed` with `tried`; never `not_applicable`). Never fill a gap from general
 knowledge of "typical" accounts. Category benchmarks are context for the
 reader, never evidence about this account.

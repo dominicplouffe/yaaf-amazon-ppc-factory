@@ -44,6 +44,10 @@ The rules a check enforces, so none is optional:
   or to a fixture. A tactic added or changed there changes the skill, the
   verdict rules in `contract.py` and a fixture with it; `tests/` checks the
   skill names every tactic.
+- `playbook.read` is a first reading from one pull. It says a tactic is in
+  use, or not, only when the pull shows the action itself, and suggests a
+  verdict only when both of its answers are known. Keep it that way: a wrong
+  lead costs more than a missing one.
 - Vendor tool names live only in `adapters/qore.py`. The fixtures under
   `fixtures/sources/` are recorded calls. Replace one with a new
   recording from a real account. Never hand-edit one to make a test pass.
