@@ -49,9 +49,9 @@ has the details.
 
 Create a project of kind `plugin:amazon_ppc`, mode `audit`. New Project asks
 for the `marketplace` and, if the source holds several, the `account`. The
-lead is `amazon-ppc-lead`, and the crew is `amazon-ppc-audit`. That crew also
-seats `ppc-analyst`, `ppc-strategist` and `data-skeptic` from yaaf's role
-library. Connect the Amazon Ads data source and allow its read tools. The
+lead is `amazon-ppc-lead`, and the crew is `amazon-ppc-audit`: New Project
+fills it in. Every role it seats ships in `roles/`, so it works on a box whose
+library has none of them (a role already in the library is left as it is). Connect the Amazon Ads data source and allow its read tools. The
 `ads_data` setup step stays open until you do.
 
 | Name | What it is | Who writes it |
