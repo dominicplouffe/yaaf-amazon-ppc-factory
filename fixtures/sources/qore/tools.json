@@ -1,0 +1,16 @@
+{
+ "tools": [
+  {
+   "name": "get_stats",
+   "description": "Retrieve aggregated performance statistics: sales, cost, acos"
+  },
+  {
+   "name": "get_timeseries",
+   "description": "Retrieve time-indexed performance statistics"
+  },
+  {
+   "name": "query_dataset",
+   "description": "Execute a structured query against any registered dataset"
+  }
+ ]
+}

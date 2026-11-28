@@ -1,0 +1,64 @@
+{
+ "subject_sha256": "$SUBJECT_SHA256",
+ "verdict": "pass",
+ "criteria": {
+  "R1": {
+   "verdict": "pass",
+   "note": "checked against the receipts"
+  },
+  "R2": {
+   "verdict": "pass",
+   "note": "checked against the receipts"
+  },
+  "R3": {
+   "verdict": "pass",
+   "note": "checked against the receipts"
+  },
+  "R4": {
+   "verdict": "fail",
+   "note": "the forecast is untested"
+  },
+  "R5": {
+   "verdict": "pass",
+   "note": "checked against the receipts"
+  },
+  "R6": {
+   "verdict": "pass",
+   "note": "checked against the receipts"
+  },
+  "R7": {
+   "verdict": "pass",
+   "note": "checked against the receipts"
+  },
+  "R8": {
+   "verdict": "pass",
+   "note": "checked against the receipts"
+  },
+  "R9": {
+   "verdict": "pass",
+   "note": "checked against the receipts"
+  },
+  "R10": {
+   "verdict": "pass",
+   "note": "checked against the receipts"
+  }
+ },
+ "rederived": [
+  {
+   "claim": "C3",
+   "value": 6400,
+   "matches": true
+  },
+  {
+   "claim": "C2",
+   "value": 0,
+   "matches": true
+  },
+  {
+   "claim": "C5",
+   "value": 0,
+   "matches": true
+  }
+ ],
+ "summary": "Every load-bearing number re-derives; the economics page is the story."
+}

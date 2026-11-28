@@ -1,0 +1,5 @@
+{"version": 1, "sections": [
+  {"id": "state", "component": "status", "title": "The audit"},
+  {"id": "reach", "component": "coverage", "title": "What the connected data can reach"},
+  {"id": "report", "component": "artifact", "title": "The report"}
+]}
