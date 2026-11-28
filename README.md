@@ -24,38 +24,78 @@ investigates; yaaf holds what makes the result trustworthy, for every plugin:
 
 ## Install
 
-As yaaf's instance admin:
+As yaaf's instance admin, use any of these:
 
 ```bash
-curl -X POST "$YAAF/admin/plugins" -H "Authorization: Bearer $TOKEN" \
-  -H 'Content-Type: application/json' \
-  -d '{"url": "https://github.com/dominicplouffe/yaaf-amazon-ppc-factory", "ref": "<tag or branch>"}'
+yaaf plugins install https://github.com/dominicplouffe/yaaf-amazon-ppc-factory --ref <tag or branch>
 ```
+
+- In the web app: Settings → Plugins.
+- Through REST: `POST /admin/plugins` with `{"url": "...", "ref": "..."}`.
 
 yaaf pins the ref to a commit, builds `requirements.lock` with
 `--require-hashes`, and runs its conformance suite and this repo's tests. The
-version becomes `ready` only if every requirement passes. Then create a
-project of kind `plugin:amazon_ppc` in mode `audit`. Its seats get the
-playbook in `skills/` and the kit (`plugin_file(name='kit')`).
+version becomes `ready` only if every requirement passes. Read the result with
+`yaaf plugins report amazon-ppc 1.0.0`. yaaf's
+[plugin guide](https://github.com/dominicplouffe/yaaf/blob/main/docs/PLUGINS.md)
+covers installing, disabling and removing plugins.
+
+## Using it
+
+Create a project of kind `plugin:amazon_ppc`, mode `audit`. New Project asks
+for the `marketplace` and, if the source holds several, the `account`. The
+lead is `amazon-ppc-lead`, and the crew is `amazon-ppc-audit`. That crew also
+seats `ppc-analyst`, `ppc-strategist` and `data-skeptic` from yaaf's role
+library. Connect the Amazon Ads data source and allow its read tools. The
+`ads_data` setup step stays open until you do.
+
+| Name | What it is | Who writes it |
+|---|---|---|
+| `ppc-data.json`, `ppc-analysis.json` | The account pull and the standard checks | The platform, through `plugin_action(name='analysis')` |
+| `ppc-audit.json` | The report: every claim with its evidence and receipts | The crew, gated by `check_artifact` |
+| `ppc-audit-review.json` | The review: verdict, rubric, re-derived numbers | A seat that did not publish the audit |
+| `ppc-audit.md`, `.html`, `.xlsx`, `ppc-changes.csv` | The client's pages | Rendered here and stored by the platform. Drafts until reviewed |
+
+Each seat gets the playbook in `skills/`, plus the kit via
+`plugin_file(name='kit')`.
 
 ## Develop
 
+Install the plugin API (it ships inside yaaf and has no dependencies), then
+run the checks:
+
 ```bash
-pip install yaaf-plugin-api pytest openpyxl
+pip install "git+https://github.com/dominicplouffe/yaaf#subdirectory=packages/yaaf_plugin_api" pytest openpyxl
 python -m pytest tests -q
 python -m yaaf_plugin_api check . --full    # the suite yaaf runs at install
 ```
+
+A clean `check --full` leaves only MIN-02, MIN-03 and MIN-07 `pending`. Only
+an install decides those three.
+
+Are you working with a coding agent? Point it at [AGENTS.md](AGENTS.md).
+
+The repo follows the layout and names that `yaaf plugin new` writes:
+
+- the package is `amazon_ppc`;
+- the review is `<artifact stem>-review.json`;
+- the lead is `<plugin id>-lead`.
 
 | Path | What it is |
 |---|---|
 | `yaaf-plugin.toml` | The manifest: the kind, its modes (audit open; operate declared, closed), every capability |
 | `src/amazon_ppc/__init__.py` | The plugin's hooks |
-| `src/amazon_ppc/contract.py` | The report's contract and its rendering |
+| `src/amazon_ppc/contract.py` | The report's contract, the review rubric and the rendering |
 | `src/amazon_ppc/ppckit.py` | The arithmetic every seat imports (standard library only) |
+| `src/amazon_ppc/data.py`, `checks.py`, `forecast.py`, `backtest.py` | The `analysis` action's pull and computations |
+| `src/amazon_ppc/fields.py` | Which data an audit may rest on: a platform field someone can type in is never evidence |
+| `src/amazon_ppc/deck.py`, `workbook.py` | The HTML deck and the workbook |
 | `src/amazon_ppc/adapters/qore.py` | The one place that knows a vendor's tool names |
 | `skills/` | The playbook, handed to every seat |
 | `roles/`, `crews/` | The PPC Lead and Reviewer, and the crew an audit starts with |
+| `ui/view.json` | The project-home section |
 | `fixtures/` | What the conformance suite asks with: a recorded Qore account, a good report and careless ones, reviews |
+| `tests/` | This plugin's own attacks: one or more per gate |
 
 ## History
 
