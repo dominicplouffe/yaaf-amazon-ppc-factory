@@ -38,6 +38,7 @@ from datetime import date
 from importlib import resources
 
 from amazon_ppc import fields as evidence
+from amazon_ppc import playbook as PB
 from amazon_ppc.ppckit import SCALE_TIERS
 
 #: The report the crew publishes, the review a different seat publishes, and
@@ -129,6 +130,12 @@ CAPABILITIES: tuple[Capability, ...] = (
                r"market share"),
     Capability("keyword_recommendations", "Suggested keywords and bids",
                r"recommend", r"suggested bid|keyword recommendations?", generic=False),
+    Capability("change_history", "The history of changes to bids, budgets, keywords and status",
+               r"change_?history|changes?_log|(bid|budget|campaign|keyword)_history",
+               r"change history|history of changes|changes made to (bids|budgets|campaigns)"),
+    Capability("budget_usage", "Budget usage and what running out of budget missed",
+               r"budget_usage|budget_recommend|missed_(sales|opportunit)|out_of_budget",
+               r"budget usage|out of budget|missed (sales|opportunit)"),
     Capability("hourly", "Performance by hour",
                r"hour", r"hourly|by hour|marketing stream"),
     Capability("halo", "Purchased products (halo sales)",
@@ -201,7 +208,8 @@ AREAS: tuple[Area, ...] = (
     Area("campaigns", "How the campaigns capture demand",
          "Structure, search terms, bids, placements, budgets and targeting.",
          ("ad_performance", "targeting"), ("search_terms", "placements",
-                                           "campaign_settings", "impression_share", "hourly")),
+                                           "campaign_settings", "impression_share", "hourly",
+                                           "change_history", "budget_usage")),
     Area("incrementality", "Sales the ads create versus sales they take credit for",
          "How much spend defends sales the brand would get anyway?",
          ("search_terms",), ("search_market", "new_to_brand", "total_sales")),
@@ -297,19 +305,41 @@ def _text(value, limit: int | None = None) -> bool:
         (limit is None or len(value) <= limit)
 
 
+def _line(value, limit: int) -> bool:
+    """Text a page prints inline: non-empty, within the limit, and one line of
+    plain characters. A line break could forge a heading on the page, and a
+    control character or half a surrogate pair cannot be written to a workbook
+    or encoded at all."""
+    return _text(value, limit) and not any(
+        ord(ch) < 32 or 0x7F <= ord(ch) <= 0x9F or 0xD800 <= ord(ch) <= 0xDFFF
+        or ord(ch) in (0x2028, 0x2029, 0xFFFE, 0xFFFF) for ch in value)
+
+
+ONE_LINE = "one line of plain text: no line breaks or control characters"
+
+
 def _ids(value) -> list[str]:
     return [v for v in value if isinstance(v, str)] if isinstance(value, list) else []
 
 
 def load_bearing(report: dict) -> list[str]:
     """The claims a reviewer must re-derive: worth $1,000+ a month, in the
-    answer, on the economics page, or behind a scale tier."""
+    answer (the top claims and the answer to the owner's worry), on the
+    economics page, behind a scale tier, or behind a tactic called working or
+    not working."""
     ids: list[str] = []
     for c in report.get("claims") or []:
         if _number(c.get("monthly_usd")) and abs(c["monthly_usd"]) >= LOAD_BEARING_USD:
             ids.append(c["id"])
-    ids += _ids((report.get("answer") or {}).get("top"))
+    answer = report.get("answer") if isinstance(report.get("answer"), dict) else {}
+    ids += _ids(answer.get("top"))
+    if isinstance(answer.get("worry"), dict):
+        ids += _ids(answer["worry"].get("claims"))
     ids += _ids((report.get("economics") or {}).get("claims"))
+    pb = report.get("playbook") if isinstance(report.get("playbook"), dict) else {}
+    for t in pb.get("tactics") or [] if isinstance(pb.get("tactics"), list) else []:
+        if isinstance(t, dict) and t.get("verdict") in ("working", "not_working"):
+            ids += _ids(t.get("claims"))
     for t in report.get("tiers") or []:
         if isinstance(t, dict) and isinstance(t.get("forecast_claim"), str):
             ids.append(t["forecast_claim"])
@@ -338,7 +368,9 @@ def check_report(raw: bytes | str, offered: set[str], *, receipts=None,
     * every move is an executable change: entity, values, why, week, check-in,
       stop rule, and the claims that justify it;
     * the four tiers are answered with ranges that hold together, from moves
-      that exist and a forecast claim that was tested.
+      that exist and a forecast claim that was tested;
+    * the playbook is read: every tactic the data can reach has a verdict that
+      rests on claims, and the strategy named is one a tactic in use serves.
     """
     try:
         report = json.loads(raw)
@@ -391,6 +423,7 @@ def check_report(raw: bytes | str, offered: set[str], *, receipts=None,
         refs(top, "answer.top")
         if not _text(answer.get("scale"), 400):
             problems.append("answer.scale is required: the scale answer in one line")
+        problems += _check_worry(answer.get("worry"), report.get("owner_inputs"), by_id)
 
     business = report.get("business")
     if not isinstance(business, dict) or not _text(business.get("portrait"), 1500):
@@ -440,6 +473,9 @@ def check_report(raw: bytes | str, offered: set[str], *, receipts=None,
                             "recommendation")
 
     problems += _check_tiers(report.get("tiers"), move_ids, by_id, offered)
+    problems += _check_playbook(report.get("playbook"), by_id, offered,
+                                len(report.get("owner_inputs") or [])
+                                if isinstance(report.get("owner_inputs"), list) else 0)
 
     for key in ("leave_alone",):
         for i, x in enumerate(report.get(key) or []):
@@ -472,6 +508,18 @@ def check_report(raw: bytes | str, offered: set[str], *, receipts=None,
                 "would_answer": ", ".join(BY_CAPABILITY[n].label for n in a.needs
                                           if n not in offered),
                 "by": "platform"})
+    # And on the tactics it could not show: each is said, never left out.
+    # A tactic the data cannot reach is the platform's to say, in its words:
+    # whatever a seat wrote for one is replaced, and no seat entry may carry
+    # the platform's mark.
+    kept = []
+    for t in report["playbook"]["tactics"]:
+        if PB.reachable(PB.BY_TACTIC[t["id"]], offered):
+            t.pop("by", None)
+            kept.append(t)
+    kept += [{"id": t.key, "verdict": "not_assessed", "why": _unreachable(t, offered),
+              "by": "platform"} for t in PB.TACTICS if not PB.reachable(t, offered)]
+    report["playbook"]["tactics"] = kept
     report["load_bearing"] = load_bearing(report)
     return report
 
@@ -695,14 +743,327 @@ def _check_tiers(tiers, moves: dict, claims: dict, offered: set[str]) -> list[st
     return out
 
 
+# ── the playbook ────────────────────────────────────────────────────────────────
+
+#: What a verdict must rest on: the kinds of claim that can carry it, and
+#: whether that claim must have been tested. Whatever the kind, the claim
+#: carrying a verdict rests on the account's data (a receipt or the platform's
+#: pull): a web page or the owner's word shows nothing about what the account
+#: does.
+VERDICT_RESTS_ON = {
+    "working": (("works",), True),
+    "not_working": (("fix", "risk"), True),
+    "missed": (("opportunity", "fix", "risk"), False),
+    "misapplied": (("fix", "risk"), False),
+    "unproven": (CLAIM_KINDS, False),
+}
+
+
+def _unreachable(tactic: PB.Tactic, offered: set[str]) -> str:
+    if tactic.unseen:
+        return tactic.unseen
+    return "the connected data source does not offer: " + "; ".join(
+        BY_CAPABILITY[n].label for n in tactic.needs if n not in offered)
+
+
+def _data_backed(claim: dict) -> bool:
+    ev = claim.get("evidence")
+    return isinstance(ev, list) and any(
+        isinstance(e, dict) and (e.get("receipt") or e.get("artifact")) for e in ev)
+
+
+def _tested(claim: dict) -> bool:
+    t = claim.get("test")
+    return isinstance(t, dict) and _text(t.get("method")) and _text(t.get("result"))
+
+
+def _check_playbook(pb, claims: dict, offered: set[str], owner_count: int) -> list[str]:
+    """How the account is run, read from its data: a verdict on every tactic
+    the data can reach, each resting on claims, and the strategy those tactics
+    add up to beside what the owner says they want."""
+    if not isinstance(pb, dict):
+        return ["playbook is required: {strategy, tactics} — how this account is run. Give "
+                "every tactic in the playbook (skill ppc-playbook) a verdict from the data: "
+                + ", ".join(PB.VERDICTS)]
+    out: list[str] = []
+    tactics = pb.get("tactics")
+    if not isinstance(tactics, list):
+        out.append("playbook.tactics is required: [{id, verdict, why, claims}], one per "
+                   "tactic the connected data can reach")
+        tactics = []
+    verdicts: dict[str, str] = {}
+    named: set[str] = set()
+    for i, t in enumerate(tactics):
+        where = f"playbook.tactics[{i}]"
+        if not isinstance(t, dict) or not isinstance(t.get("id"), str) \
+                or t["id"] not in PB.BY_TACTIC:
+            out.append(f"{where}.id is a tactic of the playbook (t.cut_bleeders, t.harvest, "
+                       "…; skill ppc-playbook lists all of them)")
+            continue
+        key = t["id"]
+        where = f"playbook tactic {key}"
+        if key in named:
+            out.append(f"{where} appears twice")
+            continue
+        named.add(key)
+        verdict = t.get("verdict")
+        if not isinstance(verdict, str) or verdict not in PB.VERDICTS:
+            out.append(f"{where}.verdict is one of {', '.join(PB.VERDICTS)}")
+            continue
+        verdicts[key] = verdict
+        tactic = PB.BY_TACTIC[key]
+        if not _line(t.get("why"), 300):
+            out.append(f"{where}.why is required (≤300 chars): what the data showed, in a "
+                       f"sentence the owner can read; {ONE_LINE}")
+        cited = _ids(t.get("claims"))
+        for ref in cited:
+            if ref not in claims:
+                out.append(f"{where} names claim {ref!r}, which is not in claims")
+        cited = [claims[c] for c in cited if c in claims]
+        if not PB.reachable(tactic, offered):
+            if verdict != "not_assessed":
+                out.append(f"{where} cannot be judged: {_unreachable(tactic, offered)}. Its "
+                           "verdict is not_assessed")
+            continue
+        if verdict == "not_assessed":
+            # The source says it offers the data; whether this account has it
+            # is what a pull says. A seat that asked and got nothing says so.
+            if not _line(t.get("tried"), 300):
+                out.append(f"{where} is not_assessed, but the connected source offers what "
+                           f"it needs ({tactic.look}). Pull it and give a verdict. If you "
+                           "asked and the account has no such data, say so in tried (≤300 "
+                           "chars): what you asked the source for and what came back")
+            continue
+        if verdict == "not_applicable":
+            continue
+        kinds, must_test = VERDICT_RESTS_ON[verdict]
+        carrying = [c for c in cited if c.get("kind") in kinds and _data_backed(c)]
+        if not carrying:
+            # A verdict nothing carries is not a tactic in use: no strategy
+            # may be read from it.
+            verdicts.pop(key, None)
+            kind = "" if verdict == "unproven" else f" of kind {' or '.join(kinds)}"
+            out.append(f"{where} is {verdict} ({PB.VERDICT_MEANS[verdict]}): claims must "
+                       f"name a claim{kind} that shows it from the account's data "
+                       "(evidence citing a receipt or the platform's pull, not only a "
+                       "published source or the owner's answer)")
+        elif must_test and not any(_tested(c) for c in carrying):
+            out.append(f"{where} is {verdict}: a claim it names must rest on the account's "
+                       "data and carry test {method, result} — the before and after of the "
+                       "change, or the comparison inside the account, that shows it. "
+                       "Without one the verdict is unproven")
+    missing = [t.key for t in PB.TACTICS if t.key not in named and PB.reachable(t, offered)]
+    if missing:
+        more = f" and {len(missing) - 8} more" if len(missing) > 8 else ""
+        out.append(f"playbook.tactics has no verdict for {len(missing)} "
+                   f"tactic{'' if len(missing) == 1 else 's'} the connected data can reach: "
+                   f"{', '.join(missing[:8])}{more}. Give each one; not_applicable is a "
+                   "verdict, and so is not_assessed with what you tried")
+    out += _check_strategy(pb.get("strategy"), verdicts, owner_count)
+    return out
+
+
+def _check_strategy(st, verdicts: dict[str, str], owner_count: int) -> list[str]:
+    if not isinstance(st, dict):
+        return ["playbook.strategy is required: {primary, also, why, goal, goal_owner, fit, "
+                "fit_why} — the strategy the tactics in use add up to, beside what the "
+                "owner wants"]
+    out: list[str] = []
+    served = PB.strategies_in_use(verdicts)
+    primary, also = st.get("primary"), st.get("also")
+    also = [] if also is None else also
+    if not isinstance(also, list) or len(also) > 2 or \
+            any(not isinstance(a, str) or a not in PB.BY_STRATEGY for a in also) or \
+            len(set(also)) != len(also) or (isinstance(primary, str) and primary in also):
+        out.append("playbook.strategy.also is up to two more strategies of the playbook "
+                   "(s.efficiency, s.scale, …), each named once and none of them the "
+                   "primary")
+        also = []
+    known = isinstance(primary, str) and primary in PB.BY_STRATEGY
+    if primary is None:
+        if served:
+            out.append("playbook.strategy.primary is required: tactics are in use, so name "
+                       "the strategy most of them serve (one of "
+                       + ", ".join(sorted(served)) + ")")
+    elif not known:
+        out.append("playbook.strategy.primary is a strategy of the playbook (s.efficiency, "
+                   "s.scale, …), or null when no tactic is in use")
+    for key in ([primary] if known else []) + list(also):
+        if key in served:
+            continue
+        serving = [t.key for t in PB.TACTICS if key in t.strategies and not t.unseen]
+        if not serving:
+            out.append(f"playbook.strategy names {key}, which one account's data cannot "
+                       "show: every tactic that serves it lies outside the account. Name a "
+                       "strategy the tactics in use serve, and put this one in questions "
+                       "for the owner if it matters")
+        else:
+            out.append(f"playbook.strategy names {key}, but no tactic that serves it is "
+                       f"judged in use ({', '.join(serving)}). A strategy is read from the "
+                       "tactics the account uses, not asserted")
+    if not _line(st.get("why"), 500):
+        out.append("playbook.strategy.why is required (≤500 chars): what in the account "
+                   f"shows this is how it is run; {ONE_LINE}")
+    if st.get("goal") not in (None, ""):
+        out.append("playbook.strategy.goal is not yours to write: the page quotes the "
+                   "owner's own answer, the owner_inputs entry goal_owner points to. "
+                   "Remove goal")
+    fit = st.get("fit")
+    owner = st.get("goal_owner")
+    if not isinstance(fit, str) or fit not in PB.FITS:
+        out.append("playbook.strategy.fit is matches, conflicts or unknown: whether the "
+                   "account is built for what the owner wants")
+    elif fit != "unknown":
+        if not (isinstance(owner, int) and not isinstance(owner, bool)
+                and 0 <= owner < owner_count):
+            out.append(f"playbook.strategy.fit is {fit}, so goal_owner is required: the "
+                       "index of the owner_inputs answer in which the owner says what they "
+                       "want. If the owner has not said, fit is unknown")
+        if primary is None:
+            out.append(f"playbook.strategy.fit is {fit}, but no strategy is named: with no "
+                       "tactic in use there is nothing to set beside the owner's goal, and "
+                       "fit is unknown")
+    elif owner is not None:
+        out.append("playbook.strategy.goal_owner is given only when fit is matches or "
+                   "conflicts; with fit unknown, leave it out")
+    if not _line(st.get("fit_why"), 400):
+        out.append("playbook.strategy.fit_why is required (≤400 chars): why the strategy "
+                   f"matches or conflicts with the goal, or what to ask to find out; "
+                   f"{ONE_LINE}")
+    return out
+
+
+def _check_worry(worry, told, claims: dict) -> list[str]:
+    """The direct answer to what the owner said worries them most: from the
+    account's data, or an honest statement that the data cannot tell."""
+    if worry is None:
+        return []
+    shape = ("answer.worry answers what the owner said worries them most: {owner: the "
+             "index of that owner_inputs answer, response (≤400 chars, one line): what the "
+             "data says about it, claims: the claims that show it from the account's "
+             "data}. If the connected data cannot tell, say so in response with "
+             "\"answered\": false and no claims. Leave worry out if they named none")
+    if not isinstance(worry, dict):
+        return [shape]
+    asked = worry.get("owner")
+    if not (isinstance(asked, int) and not isinstance(asked, bool)
+            and isinstance(told, list) and 0 <= asked < len(told)) \
+            or not _line(worry.get("response"), 400) \
+            or worry.get("answered") not in (None, True, False):
+        return [shape]
+    cited = _ids(worry.get("claims"))
+    if worry.get("answered") is False:
+        return [] if not cited else [
+            "answer.worry says the data cannot tell (answered: false) and names claims: "
+            "either the claims answer the worry, or there are none"]
+    out = [f"answer.worry names claim {ref!r}, which is not in claims"
+           for ref in cited if ref not in claims]
+    if not any(_data_backed(claims[c]) for c in cited if c in claims):
+        out.append(shape)
+    return out
+
+
+def playbook_view(report: dict) -> dict | None:
+    """The playbook section as the pages show it: the strategy, then the
+    tactics grouped by verdict with the ones worth the most first."""
+    pb = report.get("playbook")
+    if not isinstance(pb, dict) or not isinstance(pb.get("tactics"), list):
+        return None
+    by = claims_by_id(report)
+    groups: dict[str, list[dict]] = {v: [] for v in PB.VERDICTS}
+    for t in pb["tactics"]:
+        tactic = PB.BY_TACTIC.get(t.get("id")) if isinstance(t, dict) else None
+        if tactic is None or t.get("verdict") not in groups:
+            continue
+        kinds = VERDICT_RESTS_ON.get(t["verdict"], ((), False))[0]
+        usd = [abs(by[c]["monthly_usd"]) for c in _ids(t.get("claims"))
+               if c in by and by[c].get("kind") in kinds
+               and _number(by[c].get("monthly_usd"))]
+        groups[t["verdict"]].append({
+            "id": tactic.key, "title": tactic.title,
+            "why": _sentence(t.get("why")), "tried": _sentence(t.get("tried")),
+            "monthly_usd": max(usd) if usd else None, "claims": _ids(t.get("claims")),
+            "strategies": [PB.BY_STRATEGY[s].title for s in tactic.strategies]})
+    for items in groups.values():
+        items.sort(key=lambda x: (-(x["monthly_usd"] or 0), x["title"]))
+    st = pb.get("strategy") if isinstance(pb.get("strategy"), dict) else {}
+    named = [PB.BY_STRATEGY[k] for k in [st.get("primary"), *(st.get("also") or [])]
+             if isinstance(k, str) and k in PB.BY_STRATEGY]
+    told = report.get("owner_inputs")
+    owner = st.get("goal_owner")
+    sourced = isinstance(owner, int) and not isinstance(owner, bool) \
+        and isinstance(told, list) and 0 <= owner < len(told) \
+        and isinstance(told[owner], dict)
+    # The goal the page shows is the owner's own answer, never a seat's
+    # wording of it.
+    return {"strategies": named, "why": _sentence(st.get("why")),
+            "goal": _sentence(told[owner].get("answer")) if sourced else "",
+            "fit": st.get("fit") if st.get("fit") in PB.FITS else "unknown",
+            "fit_why": _sentence(st.get("fit_why")), "groups": groups}
+
+
+def _sentence(value) -> str:
+    """Report text as one sentence without its closing mark, so a page can
+    close it once: "why?" and "why." both read right."""
+    return " ".join(str(value or "").split()).rstrip(".")
+
+
+def _close(text: str) -> str:
+    return text if text.endswith(("?", "!")) else text + "."
+
+
+FIT_SAYS = {"matches": "The account is built for that.",
+            "conflicts": "The account is not built for that.",
+            "unknown": "We could not tell whether the account is built for what you want."}
+
+
+def _playbook_lines(report: dict) -> list[str]:
+    view = playbook_view(report)
+    if view is None:
+        return []
+    out = ["## How this account is run", ""]
+    if view["strategies"]:
+        first, rest = view["strategies"][0], view["strategies"][1:]
+        out.append(f"**The strategy the data shows: {first.title}.** {first.summary}"
+                   + (" Also: " + "; ".join(s.title for s in rest) + "." if rest else ""))
+    else:
+        out.append("**No strategy shows in the data.** None of the tactics we could check "
+                   "is in use.")
+    if view["why"]:
+        out.append(_close(view["why"]))
+    out.append("")
+    goal = f"**What you told us you want:** {_close(view['goal'])} " if view["goal"] else ""
+    out += [f"{goal}**{FIT_SAYS[view['fit']]}** {_close(view['fit_why'])}", ""]
+    for verdict, label in PB.GROUPS:
+        items = view["groups"][verdict]
+        if not items:
+            continue
+        out += [f"### {label}", ""]
+        out += [f"- **{x['title']}.** {_close(x['why'])}"
+                + (f" About {_money(x['monthly_usd'])} a month."
+                   if x["monthly_usd"] and x["monthly_usd"] >= 0.5 else "")
+                for x in items]
+        out.append("")
+    if view["groups"]["not_applicable"]:
+        out += ["**Does not apply here:** " + "; ".join(
+            x["title"] for x in view["groups"]["not_applicable"]) + ".", ""]
+    if view["groups"]["not_assessed"]:
+        out += ["**Could not check:**", ""]
+        out += [f"- {x['title']}: {_close(x['why'])}"
+                + (f" We asked: {_close(x['tried'])}" if x["tried"] else "")
+                for x in view["groups"]["not_assessed"]]
+        out.append("")
+    return out
+
+
 # ── the review ──────────────────────────────────────────────────────────────────
 
-CRITERIA = ("R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10")
+CRITERIA = ("R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11")
 CRITERIA_TITLES = {
     "R1": "Knows the business", "R2": "Right yardstick", "R3": "Traceable",
     "R4": "Statistically sound", "R5": "Incremental", "R6": "Sees the demand",
     "R7": "Sees the constraints", "R8": "Executable", "R9": "Honest",
-    "R10": "Tells a story"}
+    "R10": "Tells a story", "R11": "Reads the playbook"}
 #: A re-derived number within this of the reported one matches.
 
 
@@ -710,7 +1071,7 @@ def check_review(raw: bytes | str) -> dict:
     """A review's rubric, or every reason it cannot be accepted. Which version it
     reviews, who may write it, and whether its re-derived numbers agree with the
     report's are the platform's to hold (yaaf's review primitive), before this
-    is asked; this holds what is the playbook's: ten criteria, each judged and
+    is asked; this holds what is the playbook's: eleven criteria, each judged and
     explained, a pass with no failed criterion, and a summary."""
     try:
         review = json.loads(raw)
@@ -722,7 +1083,7 @@ def check_review(raw: bytes | str) -> dict:
     verdict = review.get("verdict")
     crit = review.get("criteria")
     if not isinstance(crit, dict):
-        out.append("criteria is required: R1-R10, each {verdict, note}")
+        out.append(f"criteria is required: R1-{CRITERIA[-1]}, each {{verdict, note}}")
         crit = {}
     for r in CRITERIA:
         v = crit.get(r)
@@ -762,6 +1123,20 @@ DRAFT = ("**Draft — not yet reviewed.** A separate reviewer has not yet re-der
          "numbers and graded this audit; treat every figure as provisional.")
 
 
+def owner_worry(report: dict) -> dict | None:
+    """What the owner said worries them most, and the audit's direct answer."""
+    worry = (report.get("answer") or {}).get("worry")
+    told = report.get("owner_inputs") or []
+    if not isinstance(worry, dict) or not isinstance(worry.get("owner"), int) \
+            or not 0 <= worry["owner"] < len(told):
+        return None
+    said = told[worry["owner"]]
+    return {"said": _close(_sentence(said.get("answer") if isinstance(said, dict) else "")),
+            "response": _close(_sentence(worry.get("response"))),
+            "label": "What we could not tell" if worry.get("answered") is False
+                     else "What the data says"}
+
+
 def claims_by_id(report: dict) -> dict:
     return {c["id"]: c for c in report.get("claims") or []}
 
@@ -784,6 +1159,10 @@ def render(report: dict, reviewed: bool = False) -> str:
                    + (f" — about {_money(c['monthly_usd'])} a month"
                       if _number(c.get("monthly_usd")) else ""))
     out += ["", f"**More money:** {a['scale']}", ""]
+    worry = owner_worry(report)
+    if worry:
+        out += [f"**You told us what worries you most:** {worry['said']}",
+                f"**{worry['label']}:** {worry['response']}", ""]
     out += ["## Your business", "", report["business"]["portrait"].strip(), ""]
     econ = report["economics"]
     out += ["## What you can afford to pay for a sale", "",
@@ -794,6 +1173,7 @@ def render(report: dict, reviewed: bool = False) -> str:
     out.append("")
     if econ.get("note"):
         out += [econ["note"], ""]
+    out += _playbook_lines(report)
     for ch in report["chapters"]:
         out += [f"## {ch['title']}", "", f"*{ch['takeaway']}*", ""]
         for cid in ch["claims"]:
@@ -864,10 +1244,15 @@ def _claim_lines(c: dict) -> list[str]:
 def _contract() -> str:
     actions = "|".join(MOVE_ACTIONS)
     tiers = "|".join(map(str, SCALE_TIERS))
+    fits = "|".join(f'"{f}"' for f in PB.FITS)
+    verdicts = "|".join(f'"{v}"' for v in PB.VERDICTS)
     return "\n".join([
         '{"account", "marketplace", "account_type": "seller"|"vendor", '
         '"window": {"start": "YYYY-MM-DD", "end": "YYYY-MM-DD"},',
-        ' "answer": {"headline", "top": [1-3 claim ids], "scale": "one line"},',
+        ' "answer": {"headline", "top": [1-3 claim ids], "scale": "one line", "worry": '
+        '{"owner": <owner_inputs index>, "response", "claims": [...]} (when the owner '
+        'named what worries them most: answer it from the data, or "answered": false '
+        'and no claims if the data cannot tell)},',
         ' "business": {"portrait", "claims": [...]},',
         ' "economics": {"bands": [{"job": "all"|"defend"|"acquire"|"conquest"|"launch", '
         '"today_acos": %, "affordable_acos": % or [low, high], "basis"}], "claims": [...], '
@@ -885,6 +1270,12 @@ def _contract() -> str:
         '"match_type", "placement"}, "today", "change_to", "why", "expected_monthly": '
         '{"spend", "sales"}, "week": 1-12, "check": {"day", "expect"}, "stop_rule", '
         f'"claims": [...], "tier": 0 (do now) | {tiers}}}],',
+        ' "playbook": {"strategy": {"primary": <strategy id>|null, "also": [≤2 strategy '
+        'ids], "why", "goal_owner": <index of the owner_inputs answer that says what '
+        'they want; the page quotes it>, '
+        f'"fit": {fits}, "fit_why"}}, "tactics": [{{"id": <tactic id>, "verdict": '
+        f'{verdicts}, "why", "claims": [...], "tried" (not_assessed only)}}]}} — one '
+        "verdict per tactic the data can reach (skill ppc-playbook),",
         f' "tiers": [{{"monthly_usd": {tiers}, "fits_usd", "sales_low", "sales_mid", '
         '"sales_high", "acos", "tacos", "basis": "acos"|"tacos"|"payback", '
         '"forecast_claim": <a tested forecast claim>, "moves": [...], "binding": what stops '
@@ -896,6 +1287,18 @@ def _contract() -> str:
         "(yaaf.ppc.fields); a value typed into a platform (target/max ACoS, tags, bid rules, "
         "cost of goods, margin) is refused wherever it appears. The owner's own answers are "
         "owner_inputs, labelled as theirs.",
+        "PLAYBOOK. For each tactic: is its situation in the data, and has the account "
+        "acted on it? Every verdict but not_applicable and not_assessed names a claim on "
+        "the account's data (receipt or platform pull) of a fitting kind: working: works; "
+        "not_working, misapplied: fix or risk; missed: opportunity, fix or risk; unproven: "
+        "any. working and not_working claims carry test. not_assessed is the platform's "
+        "for a tactic the data cannot reach; for one it can, add tried (what you asked, "
+        "what came back). why, tried, fit_why and the worry response are one line. A "
+        "strategy needs a tactic judged in use that serves it; fit is matches or conflicts "
+        "only with a strategy and goal_owner. Tactics (id: the strategies it "
+        "serves, each written s.<name>): "
+        + "; ".join(f"{t.key}: {', '.join(s[2:] for s in t.strategies)}" for t in PB.TACTICS)
+        + ".",
     ])
 
 

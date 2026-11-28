@@ -41,12 +41,26 @@
   "R10": {
    "verdict": "pass",
    "note": "checked against the receipts"
+  },
+  "R11": {
+   "verdict": "pass",
+   "note": "checked against the receipts"
   }
  },
  "rederived": [
   {
    "claim": "C3",
    "value": 6400,
+   "matches": true
+  },
+  {
+   "claim": "C6",
+   "value": 0,
+   "matches": true
+  },
+  {
+   "claim": "C8",
+   "value": 900,
    "matches": true
   },
   {

@@ -24,6 +24,23 @@ Each move in the report carries:
 | stop rule | after 14 days and 60+ extra clicks, ACoS > 34% → budget back to $150 |
 | claims | the claim ids that justify it |
 
+## Who, or what, makes the change
+
+Ask the owner whether a tool or an agency changes bids and budgets
+automatically (`ppc-audit-runbook`, question 4). The answer shapes the plan:
+
+- **Nothing automatic.** Moves are changes a person makes, as below.
+- **A tool sets bids.** A manual bid change is overwritten by the next run, so
+  it is not a move. The move is the setting that drives the tool (action
+  `other`: what to set, where, to what), or taking the keyword or campaign out
+  of the tool first and saying so in `why`. Budget, negative, structure and
+  placement moves are still manual unless the owner says the tool owns them.
+- **An agency makes the changes.** Write the plan so it can be handed over:
+  nothing that depends on a judgement only you made.
+- **No answer.** Say in `assumptions` that the plan assumes changes are made
+  by hand, and in each bid move's `stop_rule` that a bid found changed back is
+  the sign of a tool.
+
 ## The math behind the numbers
 
 - **Bid for a target cost per order:** max CPC = order value × conversion rate

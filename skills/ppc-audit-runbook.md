@@ -50,8 +50,8 @@ and timid for a vitamin with a 40% reorder rate.
 ### 2. Decide what good looks like for THIS account (`ppc-business-economics`)
 Derive the yardstick, do not borrow it:
 - first-order break-even ACoS from price, Amazon's fees and returns (product
-  cost is the owner's number — ask for it, or show the break-even across a
-  range of costs);
+  cost is not Amazon's data and is not asked for: show the break-even across a
+  range of costs, beside the ACoS target the owner gives you);
 - what a new customer is worth over time, from repeat-purchase and
   Subscribe & Save data, and the payback it implies;
 - so: the ACoS / TACoS band this account can run at, by job (defend brand,
@@ -76,6 +76,17 @@ DSP (`ppc-dsp-amc`). Treat every standard "best practice" as a hypothesis to
 test on this account's numbers, never a finding by itself. Two campaigns on
 the same keyword advertising different products are not a problem; the same
 product competing with itself might be.
+
+### 4b. Read how the account is run (`ppc-playbook`)
+Step back from the rows. What is this account *built to do*? For each tactic
+in the playbook ask two things of the data: is the situation it is for
+present, and has the account acted on it? That gives each a verdict: working,
+not working, in use but unproven, missed, misapplied, or not applicable. The
+strategy is then read upward from the tactics in use, and set beside what the
+owner says they want. "You want new customers; your account is built to cut
+waste" is a sentence no dashboard writes. Pull the change history first: it
+dates most of what you need, back 90 days. The platform's first reading is in
+`ppc-analysis.json` under `playbook`; treat it as leads.
 
 ### 5. Find what holds growth back (`ppc-constraints`)
 Inventory cover, Buy Box, price and coupons, ratings and reviews, returns,
@@ -103,9 +114,31 @@ rubric. The audit stays a draft until it passes.
 
 ## Questions only the owner can answer
 
-Some things are not in any data source: product cost, what they are optimising
-for (growth, profit, rank, a sale of the business), launches or price changes
-coming, inventory on the water, what they have already tried. Ask the chairman
+Some things are not in any data source. Ask these five, and only these unless
+the account plainly needs another in place of one. Each takes the owner a few
+seconds to answer, and each changes what the audit says:
+
+1. **What ACoS (or TACoS) are you aiming for?** The goal the account is judged
+   against. Set it beside the break-even you derive from Amazon's fees: "your
+   25% target is tighter than this product needs" is a finding.
+2. **What are you optimising for: growth, profit, rank, or a sale of the
+   business?** The playbook's `fit` cannot be answered without it.
+3. **Are any launches or price changes coming?** They change which products
+   more spend should go to, and what a recent swing means.
+4. **Is a tool or an agency changing bids and budgets automatically?** Amazon's
+   change history says what changed, not who or what changed it. The answer
+   decides how you read every pattern of bid moves, and what the plan may ask
+   for (see `ppc-playbook` and `ppc-execution-plan`).
+5. **What is the one thing about the account that worries you most?** Answer
+   it directly in `answer.worry`, from the data, whatever the answer is. It
+   does not reorder the findings: those stay ranked by money.
+
+Do not ask for product cost (it is hard to answer, and the audit ends up
+turning on it: show break-even across a range instead), for stock or inbound
+inventory (read it from the inventory data), or for what has been tried before
+(nobody can list it; the change history shows the last 90 days).
+
+Ask the chairman
 early, in one message, with `ask_chairman`: at most five questions, each with
 why it changes the answer and what you will assume if he does not reply. Then
 keep working; never stall on an answer. Every owner-supplied number is labelled
@@ -113,8 +146,8 @@ as his in the report (`owner_inputs`), and every assumption is listed.
 
 Never use a value somebody typed into an advertising platform (a target ACoS,
 a max ACoS, a tag, a bid rule, a cost field). Nobody can say what it was set
-for. The owner telling you his product cost in answer to your question is
-different: it is his statement, labelled as such.
+for. The owner telling you their ACoS target in answer to your question is
+different: it is their statement, labelled as such.
 
 ## How the crew divides the work
 
@@ -130,6 +163,7 @@ different: it is his statement, labelled as such.
 
 If a source does not offer the data a question needs, the question goes in
 `not_covered` with what would answer it. If the data is offered but comes back
-empty, say what you asked and what came back. Never fill a gap from general
+empty, say what you asked and what came back (for a playbook tactic, that is
+verdict `not_assessed` with `tried`; never `not_applicable`). Never fill a gap from general
 knowledge of "typical" accounts. Category benchmarks are context for the
 reader, never evidence about this account.

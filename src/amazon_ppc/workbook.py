@@ -4,6 +4,8 @@ The deck says what to change; this is where somebody goes to do it:
 
 * **Summary** — the answer, the bands, the tiers.
 * **Claims** — every claim, money first, with its test, confidence and evidence.
+* **Playbook** — how the account is run: the strategy, and every tactic with
+  its verdict, what the data showed and the claims behind it.
 * **Plan** — every move with today's value, the new one, its week, its check
   and its stop rule; totals are formulas, so a deleted row moves them.
 * **Change sheet** — the Amazon changes in bulk-operation vocabulary, IDs from
@@ -20,12 +22,22 @@ from __future__ import annotations
 import csv
 import io
 import re
+import zipfile
+from datetime import datetime
 
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
-from amazon_ppc.contract import AMAZON_ACTIONS, claims_by_id
+from amazon_ppc.contract import (
+    AMAZON_ACTIONS,
+    FIT_SAYS,
+    _close,
+    claims_by_id,
+    owner_worry,
+    playbook_view,
+)
+from amazon_ppc.playbook import GROUPS as PLAYBOOK_GROUPS
 
 FONT = "Arial"
 INK = "18202B"
@@ -78,6 +90,14 @@ def _wrap(ws, row: int, cols: int) -> None:
         cell = ws.cell(row=row, column=col)
         cell.font = _font()
         cell.alignment = Alignment(vertical="top", wrap_text=True)
+
+
+def _plain(ws, row: int, cols) -> None:
+    """Report text is text: a sentence that opens with "=" is not a formula."""
+    for col in cols:
+        cell = ws.cell(row=row, column=col)
+        if isinstance(cell.value, str):
+            cell.data_type = "s"
 
 
 def _tab_name(text: str, taken: set[str]) -> str:
@@ -169,6 +189,12 @@ def build(report: dict, reviewed: bool = False) -> bytes:
     r = _title(ws, "Amazon advertising audit", sub, reviewed)
     ws.cell(row=r, column=1, value=report["answer"]["headline"]).font = _font(bold=True)
     ws.cell(row=r + 1, column=1, value="More money: " + report["answer"]["scale"]).font = _font()
+    worry = owner_worry(report)
+    if worry:
+        ws.cell(row=r + 2, column=1, value=(
+            f"You told us what worries you most: {worry['said']} {worry['label']}: "
+            f"{worry['response']}")).font = _font()
+        r += 1
     r += 3
     _header(ws, r, ["Campaign job", "ACoS today (%)", "Affordable (%)", "How we know"])
     for b in report["economics"]["bands"]:
@@ -224,6 +250,36 @@ def build(report: dict, reviewed: bool = False) -> bytes:
         ws.cell(row=r, column=5, value=f"=SUM(E{first}:E{r - 1})").number_format = MONEY
     _widths(ws, [8, 12, 14, 60, 12, 12, 40, 30, 50, 40])
 
+    view = playbook_view(report)
+    if view:
+        ws = wb.create_sheet("Playbook")
+        r = _title(ws, "How this account is run", sub, reviewed)
+        named = view["strategies"]
+        ws.cell(row=r, column=1, value="Strategy the data shows: " + (
+            "; ".join(s.title for s in named) if named else "none shows")).font = \
+            _font(bold=True)
+        ws.cell(row=r + 1, column=1, value=_close(view["why"])).font = _font()
+        ws.cell(row=r + 2, column=1, value=(
+            (f"You told us you want: {_close(view['goal'])} " if view["goal"] else "")
+            + f"{FIT_SAYS[view['fit']]} {_close(view['fit_why'])}")).font = _font()
+        _plain(ws, r + 1, (1,))
+        r += 4
+        _header(ws, r, ["Verdict", "Tactic", "What the data showed", "$ a month", "Claims",
+                        "Serves"])
+        labels = dict(PLAYBOOK_GROUPS) | {"not_applicable": "Does not apply",
+                                          "not_assessed": "Could not check"}
+        for verdict, label in labels.items():
+            for x in view["groups"][verdict]:
+                r += 1
+                said = _close(x["why"]) + (f" We asked: {_close(x['tried'])}"
+                                           if x["tried"] else "")
+                ws.append([label, x["title"], said, x["monthly_usd"],
+                           ", ".join(x["claims"]), "; ".join(x["strategies"])])
+                _wrap(ws, r, 6)
+                _plain(ws, r, (3, 5))
+                ws.cell(row=r, column=4).number_format = MONEY
+        _widths(ws, [22, 44, 70, 12, 12, 50])
+
     moves = sorted(report.get("moves") or [], key=lambda m: (m["week"], m["id"]))
     ws = wb.create_sheet("Plan")
     r = _title(ws, "The plan, week by week", sub, reviewed)
@@ -263,7 +319,7 @@ def build(report: dict, reviewed: bool = False) -> bytes:
         _wrap(ws, r, len(CHANGE_COLUMNS))
     _widths(ws, [16, 18, 10, 16, 16, 16, 16, 30, 24, 10, 12, 8, 26, 14, 18, 20, 10, 7, 6, 50])
 
-    taken = {"Summary", "Claims", "Plan", "Change sheet", "Limits"}
+    taken = {"Summary", "Claims", "Playbook", "Plan", "Change sheet", "Limits"}
     for c in ordered:
         rows = [x for x in c.get("rows") or [] if isinstance(x, dict)]
         if not rows:
@@ -302,6 +358,33 @@ def build(report: dict, reviewed: bool = False) -> bytes:
         _wrap(ws, r, 3)
     _widths(ws, [14, 50, 80])
 
+    try:
+        stamp = datetime.fromisoformat(str(win["end"])[:10])
+    except ValueError:
+        stamp = datetime(2000, 1, 1)
+    wb.properties.created = wb.properties.modified = stamp
     buf = io.BytesIO()
     wb.save(buf)
-    return buf.getvalue()
+    return _settle(buf.getvalue(), stamp)
+
+
+def _settle(raw: bytes, stamp: datetime) -> bytes:
+    """The same workbook, dated by the report's window instead of the clock: the
+    file's own timestamps and the document's, so one report always renders to
+    the same bytes."""
+    # Written out, not strftime: a year under 1000 must keep its four digits.
+    when = f"{stamp.year:04d}-{stamp.month:02d}-{stamp.day:02d}T00:00:00Z"
+    out = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(raw)) as src, \
+            zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as dst:
+        for item in src.infolist():
+            body = src.read(item.filename)
+            if item.filename == "docProps/core.xml":
+                body = re.sub(rb"(<dcterms:(created|modified)[^>]*>)[^<]*(</dcterms:)",
+                              lambda m: m.group(1) + when.encode() + m.group(3), body)
+            info = zipfile.ZipInfo(item.filename, date_time=(max(stamp.year, 1980), stamp.month,
+                                                             stamp.day, 0, 0, 0))
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.external_attr = item.external_attr
+            dst.writestr(info, body)
+    return out.getvalue()

@@ -45,10 +45,17 @@ break_even_ACoS (first order) = contribution_1 / price
 - Return cost: return rate (FBA customer returns ÷ units shipped, per ASIN)
   × (refund admin + return processing fee if over threshold + unsellable share
   × product cost).
-- **Product cost is not Amazon data.** Ask the owner. If he has not answered,
-  show break-even across a range (product cost at 15%, 25%, 35% of price) and
-  say which assumption every downstream number rests on. Never take a cost
-  from an advertising platform field.
+- **Product cost is not Amazon data, and the audit does not ask for it.** It
+  is a hard question for an owner to answer, and an audit that waits on it
+  ends up about nothing else. Show break-even across a range (product cost at
+  15%, 25%, 35% of price) and say which assumption every downstream number
+  rests on. If the owner volunteers a cost, use it and label it theirs. Never
+  take a cost from an advertising platform field.
+- **Ask for their ACoS (or TACoS) target instead** (`ppc-audit-runbook`). It
+  is a goal, not evidence: put it beside each band, in the band's `basis` or
+  the economics `note`, and say where it is tighter or looser than the
+  break-even range and the lifetime value allow. A target typed into a tool
+  is still refused; only the owner's own answer counts.
 
 `ppckit.economics.first_order_break_even(...)` does this arithmetic.
 

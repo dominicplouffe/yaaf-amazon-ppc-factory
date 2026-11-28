@@ -1,6 +1,6 @@
 [project]
 name = "yaaf-amazon-ppc-factory"
-version = "1.0.2"
+version = "1.1.0"
 description = "The Amazon PPC Factory, a yaaf factory plugin"
 readme = "README.md"
 requires-python = ">=3.11"
