@@ -115,7 +115,7 @@ def test_the_pages_say_draft_until_reviewed_and_the_html_is_the_report():
     pages = {p.name: p for p in plugin.render(CONNECTED, SUBJECT, False)}
     assert set(pages) == set(MANIFEST.platform_pages)
     assert b"Draft" in pages[C.REPORT_MD].body
-    assert pages[C.REPORT_DECK].media_type == "text/html"
+    assert pages[C.STORY_DECK].media_type == "text/html"
     final = {p.name: p for p in plugin.render(CONNECTED, SUBJECT, True)}
     assert b"Draft" not in final[C.REPORT_MD].body
 
@@ -332,7 +332,6 @@ def test_the_pages_say_how_the_account_is_run_most_money_first():
     missing = page[page.index("### Missing"):page.index("### Out of place")]
     assert missing.index("Move budget to campaigns") < missing.index("Harvest converting")
     assert "Could not check" in page and "Does not apply here" in page
-    assert b"How this account is run" in pages[C.REPORT_DECK]
     # A report accepted before the playbook existed still renders.
     old = {k: v for k, v in json.loads(accepted.data).items() if k != "playbook"}
     subject = ArtifactBody(ArtifactMeta(C.REPORT, 1, "a" * 64, 10, "s1", "r1"),
@@ -406,18 +405,6 @@ def test_the_owners_worry_is_answered_from_the_data_or_not_at_all():
     page = {p.name: p.body for p in plugin.render(CONNECTED, subject, True)}[C.REPORT_MD].decode()
     assert "You told us what worries you most:** Whether the money" in page
     assert "What the data says:** It is not." in page
-
-
-def test_the_deck_says_how_many_tactics_it_left_for_the_workbook():
-    report = copy.deepcopy(GOOD)
-    for key in ("t.restructure", "t.daypart", "t.hero_focus"):  # five missed in all
-        _tactic(report, key).update(verdict="missed", claims=["C7"])
-    accepted = publish(report)
-    assert isinstance(accepted, Accept), accepted
-    subject = ArtifactBody(ArtifactMeta(C.REPORT, 1, "a" * 64, 10, "s1", "r1"), accepted.data)
-    deck = {p.name: p.body for p in plugin.render(CONNECTED, subject, True)}[C.REPORT_DECK]
-    assert deck.count(b"<strong>Missing:") == 3
-    assert b"2 more of these are in the workbook" in deck
 
 
 def test_the_claims_behind_a_working_verdict_and_the_worry_are_re_derived():
@@ -499,14 +486,6 @@ def test_the_pages_agree_and_show_only_what_carries_each_verdict():
     working = page[page.index("### Working"):page.index("### Missing")]
     assert "$6,400" not in working
     assert "still on broad match? About $400 a month." in page  # closed once
-    deck = _page(accepted, name=C.REPORT_DECK).decode()
-    assert "Also: Grow profitably inside an ACoS target." in deck  # as the page says
-    # An audit accepted before the playbook was never graded on it.
-    old = {k: v for k, v in json.loads(accepted.data).items() if k != "playbook"}
-    subject = ArtifactBody(ArtifactMeta(C.REPORT, 1, "a" * 64, 10, "s1", "r1"),
-                           json.dumps(old).encode())
-    old_deck = {p.name: p.body for p in plugin.render(CONNECTED, subject, True)}[C.REPORT_DECK]
-    assert b"reads the playbook" not in old_deck and "reads the playbook" in deck
 
 
 def test_a_window_before_the_year_1000_still_makes_a_workbook_that_opens():

@@ -28,10 +28,9 @@ one pure so the server, the founder and the tests ask the same questions:
 * **The arithmetic** (`amazon_ppc.ppckit`): statistics, economics, bids, the scale
   forecast and its backtest, one file the sandbox gets verbatim.
 
-The readable page, the presentation and the workbook are rendered from the
-accepted report (`outputs`), so they cannot say what it does not. So are the
-one-page story and its presentation (`amazon_ppc.story`), from the report's
-`story`: short parts in plain words (`reading_grade`), each that shows a
+The readable page and the workbook are rendered from the accepted report
+(`outputs`), so they cannot say what it does not. So are the one-page story
+and the presentation (`amazon_ppc.story`), from the report's `story`: short parts in plain words (`reading_grade`), each that shows a
 number naming the claims it comes from.
 """
 
@@ -52,7 +51,6 @@ from amazon_ppc.ppckit import SCALE_TIERS
 REPORT = "ppc-audit.json"
 REVIEW = "ppc-audit-review.json"
 REPORT_MD = "ppc-audit.md"
-REPORT_DECK = "ppc-audit.html"
 REPORT_WORKBOOK = "ppc-audit.xlsx"
 REPORT_CHANGES = "ppc-changes.csv"
 #: The skills that make the moves, and the moves they read, as data.
@@ -63,7 +61,7 @@ SKILL_PAGES = ("ppc-skills-readme.md", "ppc-skill-apply.md", "ppc-skill-checkin.
 STORY_PAGE = "ppc-story.html"
 STORY_DECK = "ppc-presentation.html"
 #: Written by the platform from the accepted report, never by the crew.
-PLATFORM_PAGES = (REPORT_MD, REPORT_DECK, REPORT_WORKBOOK, REPORT_CHANGES, STORY_PAGE,
+PLATFORM_PAGES = (REPORT_MD, REPORT_WORKBOOK, REPORT_CHANGES, STORY_PAGE,
                   STORY_DECK, CHANGES_DATA, *SKILL_PAGES)
 
 __all__ = ["SCALE_TIERS"]
@@ -72,10 +70,9 @@ __all__ = ["SCALE_TIERS"]
 def outputs(report: dict, reviewed: bool = False) -> list[tuple[str, bytes]]:
     """Everything the owner receives, rendered from one checked report. Until a
     review passes, every page says it is a draft."""
-    from amazon_ppc import deck, skills, story, workbook
+    from amazon_ppc import skills, story, workbook
 
     return [(REPORT_MD, render(report, reviewed).encode("utf-8")),
-            (REPORT_DECK, deck.render(report, reviewed).encode("utf-8")),
             (STORY_PAGE, story.page(report, reviewed).encode("utf-8")),
             (STORY_DECK, story.presentation(report, reviewed).encode("utf-8")),
             (REPORT_WORKBOOK, workbook.build(report, reviewed)),

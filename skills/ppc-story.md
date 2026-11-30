@@ -62,7 +62,7 @@ it, and tells him exactly what to do about it.
   it works.
 
 The report contract (the JSON the platform accepts) is in your brief. The
-platform renders the presentation, workbook and change sheet from it; the
+platform renders the readable report, workbook and change sheet from it; the
 words on them are yours.
 
 ## The one page and the presentation (`story`)
