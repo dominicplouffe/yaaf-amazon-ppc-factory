@@ -134,7 +134,10 @@ def change_rows(report: dict) -> list[dict]:
                                                                 "campaign" else ""),
                     "Ad Group Name": e.get("ad_group_name") or "",
                     "Move": m["id"], "Week": m["week"], "Why": m["why"]})
-        to = m.get("change_to")
+        # The value as data where the report gives it; its words otherwise.
+        st = m.get("set")
+        to = st.get("to") if isinstance(st, dict) and st.get("to") is not None \
+            else m.get("change_to")
         action = m["action"]
         if action == "budget":
             row.update({"Entity": "Campaign", "Operation": "Update", "Daily Budget": to})

@@ -277,11 +277,26 @@
     "sales": 6400
    },
    "week": 1,
+   "set": {
+    "field": "daily_budget",
+    "from": 150,
+    "to": 210
+   },
    "check": {
     "day": 10,
-    "expect": "serving 20h+, ACoS under 31%"
+    "expect": "serving 20h+, ACoS under 31%",
+    "metric": "acos",
+    "op": "<=",
+    "value": 31
    },
    "stop_rule": "ACoS over 34% after 60 extra clicks: back to $150",
+   "stop": {
+    "metric": "acos",
+    "op": ">",
+    "value": 34,
+    "min_clicks": 60,
+    "then": "undo"
+   },
    "claims": [
     "C3"
    ],

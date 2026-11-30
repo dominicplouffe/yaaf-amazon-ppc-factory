@@ -18,7 +18,10 @@ one pure so the server, the founder and the tests ask the same questions:
   allowlist that fails closed: nothing typed into a platform is evidence.
 * **What a recommendation must carry** (`MOVE_ACTIONS`): a move is an Amazon
   change with today's value, the new value, why that number, its week, its
-  check-in and its stop rule — or it is not accepted.
+  check-in and its stop rule — or it is not accepted. An Amazon change also
+  carries them as data (`set`, `check`, `stop`), so the skills the platform
+  ships (`amazon_ppc.skills`) can read the live value before writing, and
+  check and undo the change on its day.
 * **That somebody else checked it** (`check_review`): the audit stays a draft
   until a different seat publishes a review that passes the rubric and
   re-derives every load-bearing number.
@@ -49,8 +52,13 @@ REPORT_MD = "ppc-audit.md"
 REPORT_DECK = "ppc-audit.html"
 REPORT_WORKBOOK = "ppc-audit.xlsx"
 REPORT_CHANGES = "ppc-changes.csv"
+#: The skills that make the moves, and the moves they read, as data.
+CHANGES_DATA = "ppc-changes.json"
+SKILL_PAGES = ("ppc-skills-readme.md", "ppc-skill-apply.md", "ppc-skill-checkin.md",
+               "ppc-skill-flip-test.md", "ppc-skill-listings.md")
 #: Written by the platform from the accepted report, never by the crew.
-PLATFORM_PAGES = (REPORT_MD, REPORT_DECK, REPORT_WORKBOOK, REPORT_CHANGES)
+PLATFORM_PAGES = (REPORT_MD, REPORT_DECK, REPORT_WORKBOOK, REPORT_CHANGES, CHANGES_DATA,
+                  *SKILL_PAGES)
 
 __all__ = ["SCALE_TIERS"]
 
@@ -58,12 +66,13 @@ __all__ = ["SCALE_TIERS"]
 def outputs(report: dict, reviewed: bool = False) -> list[tuple[str, bytes]]:
     """Everything the owner receives, rendered from one checked report. Until a
     review passes, every page says it is a draft."""
-    from amazon_ppc import deck, workbook
+    from amazon_ppc import deck, skills, workbook
 
     return [(REPORT_MD, render(report, reviewed).encode("utf-8")),
             (REPORT_DECK, deck.render(report, reviewed).encode("utf-8")),
             (REPORT_WORKBOOK, workbook.build(report, reviewed)),
-            (REPORT_CHANGES, workbook.change_sheet_csv(report).encode("utf-8"))]
+            (REPORT_CHANGES, workbook.change_sheet_csv(report).encode("utf-8")),
+            *skills.bundle(report, reviewed)]
 
 
 # ── what the data can answer ────────────────────────────────────────────────────
@@ -291,6 +300,22 @@ MOVE_ACTIONS = ("budget", "bid", "placement", "bidding_strategy", "keyword_add",
 AMAZON_ACTIONS = MOVE_ACTIONS[:9]
 #: Changes that set a value on something that exists: today's value is owed.
 CHANGES_A_VALUE = ("budget", "bid", "placement", "bidding_strategy", "pause")
+#: The one Amazon field each change writes (`set.field`). A skill reads it
+#: live before writing and skips the move if it is not `set.from`.
+SET_FIELD = {"budget": "daily_budget", "bid": "bid", "placement": "placement_adjustment",
+             "bidding_strategy": "bidding_strategy", "pause": "state",
+             "keyword_add": "bid", "target_add": "bid", "negative_add": "state",
+             "campaign_create": "daily_budget"}
+BIDDING_STRATEGIES = ("down_only", "up_and_down", "fixed")
+#: What a check or a stop rule can measure, from Amazon's reports. Percent
+#: metrics are written as percents (40 for 40%).
+METRICS = ("spend_per_day", "ad_sales_per_day", "acos", "orders", "clicks", "cpc",
+           "total_sales_per_day", "refund_rate", "units_per_session", "serving_hours")
+PERCENT_METRICS = ("acos", "refund_rate", "units_per_session")
+METRIC_OF = ("entity", "account", "advertised_asins")
+OPS = ("<", "<=", ">", ">=")
+#: What a stop rule does: put the field back to `set.from`, or pause the entity.
+STOP_THEN = ("undo", "pause")
 EVIDENCE_KINDS = ("receipt", "artifact", "owner", "source")
 #: Platform artifacts an analyst may cite as evidence (the platform's own pull).
 CITABLE_ARTIFACTS = ("ppc-data.json", "ppc-analysis.json")
@@ -673,6 +698,7 @@ def _check_move(m: dict) -> list[str]:
                    "what result to expect")
     if not _text(m.get("stop_rule")):
         out.append(f"{where}.stop_rule is required: what result turns it off")
+    out += _check_structured(m, where, action)
     if not _ids(m.get("claims")):
         out.append(f"{where}.claims names the claims that justify it")
     exp = m.get("expected_monthly")
@@ -683,6 +709,98 @@ def _check_move(m: dict) -> list[str]:
     if tier is not None and tier not in (0, *SCALE_TIERS):
         out.append(f"{where}.tier is 0 (do now, whatever the budget) or one of "
                    f"{', '.join(str(t) for t in SCALE_TIERS)}")
+    return out
+
+
+def _measure(rule, where: str, name: str, *, then: bool) -> list[str]:
+    """A check or stop rule a skill can evaluate: metric, comparison, value."""
+    shape = ('{"metric", "op", "value", "then": undo|pause}' if then
+             else '{"day", "expect", "metric", "op", "value"}')
+    if not isinstance(rule, dict):
+        return [f"{where}.{name} is required as {shape}, so a skill can test it on its day"]
+    out = []
+    if rule.get("metric") not in METRICS:
+        out.append(f"{where}.{name}.metric is one of {', '.join(METRICS)} (percents as "
+                   "40 for 40%)")
+    if rule.get("op") not in OPS:
+        out.append(f"{where}.{name}.op is one of {' '.join(OPS)}")
+    if not _number(rule.get("value")):
+        out.append(f"{where}.{name}.value is the number the metric is compared with")
+    if rule.get("of", "entity") not in METRIC_OF:
+        out.append(f"{where}.{name}.of is {', '.join(METRIC_OF)}: whose metric it is")
+    for k in ("min_clicks", "min_orders", "day"):
+        v = rule.get(k)
+        if v is not None and not (isinstance(v, int) and not isinstance(v, bool) and v >= 0):
+            out.append(f"{where}.{name}.{k} is a whole number when given")
+    if then and rule.get("then") not in STOP_THEN:
+        out.append(f"{where}.{name}.then is undo (set the field back to set.from) or "
+                   "pause (pause the entity)")
+    return out
+
+
+def _check_set(m: dict, where: str, action: str) -> list[str]:
+    st = m.get("set")
+    field = SET_FIELD.get(action)
+    creates = action not in CHANGES_A_VALUE
+    if not isinstance(st, dict):
+        return [f"{where}.set is required as {{\"field\": \"{field}\", \"from\", \"to\"}}: "
+                "the value a skill reads before writing, and the value it writes"]
+    if st.get("field") != field:
+        return [f"{where}.set.field is {field} for a {action} move"]
+    old, new, out = st.get("from"), st.get("to"), []
+    if creates and old is not None:
+        out.append(f"{where}.set.from is null: a {action} creates something new")
+    if not creates and old is None:
+        out.append(f"{where}.set.from is the value it has now, as Amazon records it")
+    if field == "state":
+        if new not in (("enabled",) if creates else ("paused",)) or \
+                (not creates and old != "enabled"):
+            out.append(f"{where}.set goes " + ("to enabled" if creates else
+                                               "from enabled to paused"))
+    elif field == "bidding_strategy":
+        if old not in BIDDING_STRATEGIES or new not in BIDDING_STRATEGIES:
+            out.append(f"{where}.set.from and set.to are {', '.join(BIDDING_STRATEGIES)}")
+    else:
+        top = 900 if field == "placement_adjustment" else None
+        low = 0 if field == "placement_adjustment" else 0.02
+        for k, v in (("to", new),) + ((("from", old),) if not creates else ()):
+            if not _number(v) or v < low or (top is not None and v > top):
+                rng = f"{low}-{top}" if top is not None else f"at least {low}"
+                out.append(f"{where}.set.{k} is a number, {rng} ({field} in dollars, or "
+                           "percent for a placement)")
+    if not creates and old == new and not out:
+        out.append(f"{where}.set.to is the same as set.from: that is no change")
+    return out
+
+
+def _check_structured(m: dict, where: str, action: str) -> list[str]:
+    """An Amazon change carries what a skill needs to make it safely: the field,
+    the value today and the value to write, and its check and stop rule as data.
+    Other moves may carry check and stop too; a test that switches campaigns
+    off and on carries its schedule."""
+    out: list[str] = []
+    if action in SET_FIELD:
+        out += _check_set(m, where, action)
+    if action in AMAZON_ACTIONS:
+        out += _measure(m.get("check"), where, "check", then=False)
+        out += _measure(m.get("stop"), where, "stop", then=True)
+    else:
+        if isinstance(m.get("check"), dict) and "metric" in m["check"]:
+            out += _measure(m["check"], where, "check", then=False)
+        if m.get("stop") is not None:
+            out += _measure(m["stop"], where, "stop", then=True)
+    if action == "test" and m.get("set") is not None:
+        st, sched = m["set"], m.get("schedule")
+        if not (isinstance(st, dict) and st.get("field") == "state"
+                and st.get("from") == "enabled" and st.get("to") == "paused"):
+            out.append(f"{where}.set on a test is {{\"field\": \"state\", \"from\": \"enabled\", "
+                       "\"to\": \"paused\"}: the entity it switches off")
+        weeks = sched.get("off_weeks") if isinstance(sched, dict) else None
+        if not (isinstance(weeks, list) and weeks and all(
+                isinstance(w, int) and not isinstance(w, bool) and 1 <= w <= 26 for w in weeks)
+                and len(set(weeks)) == len(weeks)):
+            out.append(f"{where}.schedule.off_weeks is required for a test that switches it "
+                       "off: the rollout weeks (1-26) it is paused; it is on in the others")
     return out
 
 
@@ -1268,8 +1386,15 @@ def _contract() -> str:
         f' "moves": [{{"id": "M1", "action": {actions}, "entity": {{"type", "name", '
         '"campaign_id", "ad_group_id", "keyword_id", "target_id", "keyword_text", '
         '"match_type", "placement"}, "today", "change_to", "why", "expected_monthly": '
-        '{"spend", "sales"}, "week": 1-12, "check": {"day", "expect"}, "stop_rule", '
-        f'"claims": [...], "tier": 0 (do now) | {tiers}}}],',
+        '{"spend", "sales"}, "week": 1-12, "check": {"day", "expect", "metric", "op", '
+        '"value", "of"}, "stop_rule", "stop": {"metric", "op", "value", "then": undo|pause, '
+        '"min_clicks", "min_orders"}, "set": {"field", "from", "to"}, "schedule": '
+        f'{{"off_weeks"}} (test), "claims": [...], "tier": 0 (do now) | {tiers}}}],',
+        ' Each Amazon change carries set, check.metric and stop as data, so the platform\'s '
+        'skills can make it: set.field is ' + ", ".join(
+            f"{a}: {f}" for a, f in SET_FIELD.items()) + '; from is the live value (null '
+        'when creating), to the value written. metric: ' + ", ".join(METRICS) + '; op '
+        + " ".join(OPS) + '; percents as 40.',
         ' "playbook": {"strategy": {"primary": <strategy id>|null, "also": [≤2 strategy '
         'ids], "why", "goal_owner": <index of the owner_inputs answer that says what '
         'they want; the page quotes it>, '

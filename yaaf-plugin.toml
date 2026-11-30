@@ -4,7 +4,7 @@
 [plugin]
 id          = "amazon-ppc"
 name        = "Amazon PPC Factory"
-version     = "1.1.0"
+version     = "1.2.0"
 api         = ">=1.0,<2"
 module      = "amazon_ppc:plugin"
 license     = "MIT"
@@ -36,7 +36,9 @@ brief          = true
 plan_gate      = true
 coverage       = true
 artifacts      = ["ppc-audit.json"]
-platform_pages = ["ppc-audit.md", "ppc-audit.html", "ppc-audit.xlsx", "ppc-changes.csv"]
+platform_pages = ["ppc-audit.md", "ppc-audit.html", "ppc-audit.xlsx", "ppc-changes.csv",
+                  "ppc-changes.json", "ppc-skills-readme.md", "ppc-skill-apply.md",
+                  "ppc-skill-checkin.md", "ppc-skill-flip-test.md", "ppc-skill-listings.md"]
 review         = { of = "ppc-audit.json", artifact = "ppc-audit-review.json", rederive_tolerance = 0.05 }
 receipts       = true
 agent_files    = { kit = "src/amazon_ppc/ppckit.py" }

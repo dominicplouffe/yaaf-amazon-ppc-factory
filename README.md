@@ -16,9 +16,10 @@ investigates; yaaf holds what makes the result trustworthy, for every plugin:
 - the review is bound to the report's exact hash, written by a seat that did
   not publish it, with every load-bearing number re-derived against the
   report's own;
-- the pages (`ppc-audit.md`, `.html`, `.xlsx`, `ppc-changes.csv`) are rendered
-  here from the accepted report and stored by the platform. No seat can write
-  them, and the HTML deck is stamped with a policy that runs no script;
+- the pages (`ppc-audit.md`, `.html`, `.xlsx`, `ppc-changes.csv`, and the
+  skills bundle) are rendered here from the accepted report and stored by the
+  platform. No seat can write them, and the HTML deck is stamped with a policy
+  that runs no script;
 - the platform's own first pass (`plugin_action(name='analysis')`) reaches the
   account only through the gateway, and only through the tools the chairman
   allows.
@@ -61,6 +62,7 @@ library has none of them (a role already in the library is left as it is). Conne
 | `ppc-audit.json` | The report: every claim with its evidence and receipts | The crew, gated by `check_artifact` |
 | `ppc-audit-review.json` | The review: verdict, rubric, re-derived numbers | A seat that did not publish the audit |
 | `ppc-audit.md`, `.html`, `.xlsx`, `ppc-changes.csv` | The client's pages | Rendered here and stored by the platform. Drafts until reviewed |
+| `ppc-changes.json`, `ppc-skills-readme.md`, `ppc-skill-*.md` | The skills that carry out the plan in Claude with an Amazon Ads connector: make each week's changes (reading the live value first), check them on their day, run the on-off test, and list the listing fixes | Rendered here from the moves. A draft's skills refuse to run |
 
 Each seat gets the playbook in `skills/`, plus the kit via
 `plugin_file(name='kit')`.
@@ -97,6 +99,7 @@ The repo follows the layout and names that `yaaf plugin new` writes:
 | `src/amazon_ppc/data.py`, `checks.py`, `forecast.py`, `backtest.py` | The `analysis` action's pull and computations |
 | `src/amazon_ppc/fields.py` | Which data an audit may rest on: a platform field someone can type in is never evidence |
 | `src/amazon_ppc/deck.py`, `workbook.py` | The HTML deck and the workbook |
+| `src/amazon_ppc/skills.py` | The skills bundle, rendered from the report's moves |
 | `src/amazon_ppc/adapters/qore.py` | The one place that knows a vendor's tool names |
 | `skills/` | The playbook, handed to every seat |
 | `roles/`, `crews/` | The PPC Lead and Reviewer, and the crew an audit starts with |
