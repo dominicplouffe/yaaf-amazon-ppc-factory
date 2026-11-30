@@ -28,7 +28,9 @@ looks like. None is a finding until this account's numbers, tested
 2. **Search-term waste.** Terms past the click threshold for *their* product's
    conversion rate with no orders — after the recent-vs-prior and confounder
    checks — and irrelevant terms (wrong product, use, audience). Check stale
-   negatives too: a negative blocking a term that converted last quarter.
+   negatives too: a negative blocking a term that converted last quarter, or
+   one that now sells at or under its goal in another campaign
+   (`t.unnegate` in `ppc-playbook`).
    Leave discovery spend below the threshold alone; it finds next quarter's
    winners.
 3. **Harvesting.** Converting search terms (two or more orders at an
@@ -38,10 +40,20 @@ looks like. None is a finding until this account's numbers, tested
    at the bid means the auction is tight. Targets above their job's bar with
    enough clicks: bid down to the bar (`ppc-execution-plan` bid formula).
    Winners with low top-of-search share: the cheapest growth in the account.
+   **CPC change.** Compare each campaign's CPC between the window's two halves
+   (or against the prior window) and rank by the change weighted by clicks. A
+   rising CPC with flat conversion raises ACoS without any bid being "wrong";
+   find whether the account raised bids, a modifier or bidding strategy, or the
+   auction got dearer (impression share, competitors), before calling it a bid
+   problem. A falling CPC with falling impressions usually means a bid cut that
+   lost the placement it was buying.
 5. **Placements.** Sponsored Products placement multipliers run 0-900% for top
    of search, rest of search, product pages (and Amazon Business). Compare
    conversion and cost per order by placement; a 2× spread with flat
-   multipliers pays the same for unequal clicks. Since 10 Aug 2026 existing SP
+   multipliers pays the same for unequal clicks. Read each placement's ACoS
+   against the modifier the campaign sets on it: a costly placement with a
+   raised modifier is fixed by cutting the modifier, not the keywords
+   (`t.placement`). Since 10 Aug 2026 existing SP
    campaigns are enrolled by default in off-Amazon creator placements, where
    placement adjustments do not apply — check their cost and sales.
 6. **Bidding strategy.** Down only; up and down (can raise bids up to 100%);
@@ -53,7 +65,9 @@ looks like. None is a finding until this account's numbers, tested
    before asking for more.
 8. **Auto targeting groups.** Close match, loose match, substitutes,
    complements each take a bid; one default bid across all four is usually
-   wrong. Check which converts; do not assume.
+   wrong. Check which converts; do not assume. Check too whether a low-bid
+   automatic catch-all covers the advertised products and feeds harvesting
+   (`t.auto_catchall`).
 9. **Product targeting.** Own-ASIN defence, competitor conquest, category
    targets: judge each on its job's bar.
 10. **Sponsored Brands / video / Display / Sponsored TV.** Judge upper-funnel

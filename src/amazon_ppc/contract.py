@@ -18,15 +18,20 @@ one pure so the server, the founder and the tests ask the same questions:
   allowlist that fails closed: nothing typed into a platform is evidence.
 * **What a recommendation must carry** (`MOVE_ACTIONS`): a move is an Amazon
   change with today's value, the new value, why that number, its week, its
-  check-in and its stop rule — or it is not accepted.
+  check-in and its stop rule — or it is not accepted. An Amazon change also
+  carries them as data (`set`, `check`, `stop`), so the skills the platform
+  ships (`amazon_ppc.skills`) can read the live value before writing, and
+  check and undo the change on its day.
 * **That somebody else checked it** (`check_review`): the audit stays a draft
   until a different seat publishes a review that passes the rubric and
   re-derives every load-bearing number.
 * **The arithmetic** (`amazon_ppc.ppckit`): statistics, economics, bids, the scale
   forecast and its backtest, one file the sandbox gets verbatim.
 
-The readable page, the presentation and the workbook are rendered from the
-accepted report (`outputs`), so they cannot say what it does not.
+The readable page and the workbook are rendered from the accepted report
+(`outputs`), so they cannot say what it does not. So are the one-page story
+and the presentation (`amazon_ppc.story`), from the report's `story`: short parts in plain words (`reading_grade`), each that shows a
+number naming the claims it comes from.
 """
 
 from __future__ import annotations
@@ -46,11 +51,18 @@ from amazon_ppc.ppckit import SCALE_TIERS
 REPORT = "ppc-audit.json"
 REVIEW = "ppc-audit-review.json"
 REPORT_MD = "ppc-audit.md"
-REPORT_DECK = "ppc-audit.html"
 REPORT_WORKBOOK = "ppc-audit.xlsx"
 REPORT_CHANGES = "ppc-changes.csv"
+#: The skills that make the moves, and the moves they read, as data.
+CHANGES_DATA = "ppc-changes.json"
+SKILL_PAGES = ("ppc-skills-readme.md", "ppc-skill-apply.md", "ppc-skill-checkin.md",
+               "ppc-skill-flip-test.md", "ppc-skill-listings.md")
+#: The story on one page, and as a presentation.
+STORY_PAGE = "ppc-story.html"
+STORY_DECK = "ppc-presentation.html"
 #: Written by the platform from the accepted report, never by the crew.
-PLATFORM_PAGES = (REPORT_MD, REPORT_DECK, REPORT_WORKBOOK, REPORT_CHANGES)
+PLATFORM_PAGES = (REPORT_MD, REPORT_WORKBOOK, REPORT_CHANGES, STORY_PAGE,
+                  STORY_DECK, CHANGES_DATA, *SKILL_PAGES)
 
 __all__ = ["SCALE_TIERS"]
 
@@ -58,12 +70,14 @@ __all__ = ["SCALE_TIERS"]
 def outputs(report: dict, reviewed: bool = False) -> list[tuple[str, bytes]]:
     """Everything the owner receives, rendered from one checked report. Until a
     review passes, every page says it is a draft."""
-    from amazon_ppc import deck, workbook
+    from amazon_ppc import skills, story, workbook
 
     return [(REPORT_MD, render(report, reviewed).encode("utf-8")),
-            (REPORT_DECK, deck.render(report, reviewed).encode("utf-8")),
+            (STORY_PAGE, story.page(report, reviewed).encode("utf-8")),
+            (STORY_DECK, story.presentation(report, reviewed).encode("utf-8")),
             (REPORT_WORKBOOK, workbook.build(report, reviewed)),
-            (REPORT_CHANGES, workbook.change_sheet_csv(report).encode("utf-8"))]
+            (REPORT_CHANGES, workbook.change_sheet_csv(report).encode("utf-8")),
+            *skills.bundle(report, reviewed)]
 
 
 # ── what the data can answer ────────────────────────────────────────────────────
@@ -291,6 +305,22 @@ MOVE_ACTIONS = ("budget", "bid", "placement", "bidding_strategy", "keyword_add",
 AMAZON_ACTIONS = MOVE_ACTIONS[:9]
 #: Changes that set a value on something that exists: today's value is owed.
 CHANGES_A_VALUE = ("budget", "bid", "placement", "bidding_strategy", "pause")
+#: The one Amazon field each change writes (`set.field`). A skill reads it
+#: live before writing and skips the move if it is not `set.from`.
+SET_FIELD = {"budget": "daily_budget", "bid": "bid", "placement": "placement_adjustment",
+             "bidding_strategy": "bidding_strategy", "pause": "state",
+             "keyword_add": "bid", "target_add": "bid", "negative_add": "state",
+             "campaign_create": "daily_budget"}
+BIDDING_STRATEGIES = ("down_only", "up_and_down", "fixed")
+#: What a check or a stop rule can measure, from Amazon's reports. Percent
+#: metrics are written as percents (40 for 40%).
+METRICS = ("spend_per_day", "ad_sales_per_day", "acos", "orders", "clicks", "cpc",
+           "total_sales_per_day", "refund_rate", "units_per_session", "serving_hours")
+PERCENT_METRICS = ("acos", "refund_rate", "units_per_session")
+METRIC_OF = ("entity", "account", "advertised_asins")
+OPS = ("<", "<=", ">", ">=")
+#: What a stop rule does: put the field back to `set.from`, or pause the entity.
+STOP_THEN = ("undo", "pause")
 EVIDENCE_KINDS = ("receipt", "artifact", "owner", "source")
 #: Platform artifacts an analyst may cite as evidence (the platform's own pull).
 CITABLE_ARTIFACTS = ("ppc-data.json", "ppc-analysis.json")
@@ -473,6 +503,7 @@ def check_report(raw: bytes | str, offered: set[str], *, receipts=None,
                             "recommendation")
 
     problems += _check_tiers(report.get("tiers"), move_ids, by_id, offered)
+    problems += _check_story(report.get("story"), by_id)
     problems += _check_playbook(report.get("playbook"), by_id, offered,
                                 len(report.get("owner_inputs") or [])
                                 if isinstance(report.get("owner_inputs"), list) else 0)
@@ -673,6 +704,7 @@ def _check_move(m: dict) -> list[str]:
                    "what result to expect")
     if not _text(m.get("stop_rule")):
         out.append(f"{where}.stop_rule is required: what result turns it off")
+    out += _check_structured(m, where, action)
     if not _ids(m.get("claims")):
         out.append(f"{where}.claims names the claims that justify it")
     exp = m.get("expected_monthly")
@@ -683,6 +715,285 @@ def _check_move(m: dict) -> list[str]:
     if tier is not None and tier not in (0, *SCALE_TIERS):
         out.append(f"{where}.tier is 0 (do now, whatever the budget) or one of "
                    f"{', '.join(str(t) for t in SCALE_TIERS)}")
+    return out
+
+
+def _measure(rule, where: str, name: str, *, then: bool) -> list[str]:
+    """A check or stop rule a skill can evaluate: metric, comparison, value."""
+    shape = ('{"metric", "op", "value", "then": undo|pause}' if then
+             else '{"day", "expect", "metric", "op", "value"}')
+    if not isinstance(rule, dict):
+        return [f"{where}.{name} is required as {shape}, so a skill can test it on its day"]
+    out = []
+    if rule.get("metric") not in METRICS:
+        out.append(f"{where}.{name}.metric is one of {', '.join(METRICS)} (percents as "
+                   "40 for 40%)")
+    if rule.get("op") not in OPS:
+        out.append(f"{where}.{name}.op is one of {' '.join(OPS)}")
+    if not _number(rule.get("value")):
+        out.append(f"{where}.{name}.value is the number the metric is compared with")
+    if rule.get("of", "entity") not in METRIC_OF:
+        out.append(f"{where}.{name}.of is {', '.join(METRIC_OF)}: whose metric it is")
+    for k in ("min_clicks", "min_orders", "day"):
+        v = rule.get(k)
+        if v is not None and not (isinstance(v, int) and not isinstance(v, bool) and v >= 0):
+            out.append(f"{where}.{name}.{k} is a whole number when given")
+    if then and rule.get("then") not in STOP_THEN:
+        out.append(f"{where}.{name}.then is undo (set the field back to set.from) or "
+                   "pause (pause the entity)")
+    return out
+
+
+def _check_set(m: dict, where: str, action: str) -> list[str]:
+    st = m.get("set")
+    field = SET_FIELD.get(action)
+    creates = action not in CHANGES_A_VALUE
+    if not isinstance(st, dict):
+        return [f"{where}.set is required as {{\"field\": \"{field}\", \"from\", \"to\"}}: "
+                "the value a skill reads before writing, and the value it writes"]
+    if st.get("field") != field:
+        return [f"{where}.set.field is {field} for a {action} move"]
+    old, new, out = st.get("from"), st.get("to"), []
+    if creates and old is not None:
+        out.append(f"{where}.set.from is null: a {action} creates something new")
+    if not creates and old is None:
+        out.append(f"{where}.set.from is the value it has now, as Amazon records it")
+    if field == "state":
+        if new not in (("enabled",) if creates else ("paused",)) or \
+                (not creates and old != "enabled"):
+            out.append(f"{where}.set goes " + ("to enabled" if creates else
+                                               "from enabled to paused"))
+    elif field == "bidding_strategy":
+        if old not in BIDDING_STRATEGIES or new not in BIDDING_STRATEGIES:
+            out.append(f"{where}.set.from and set.to are {', '.join(BIDDING_STRATEGIES)}")
+    else:
+        top = 900 if field == "placement_adjustment" else None
+        low = 0 if field == "placement_adjustment" else 0.02
+        for k, v in (("to", new),) + ((("from", old),) if not creates else ()):
+            if not _number(v) or v < low or (top is not None and v > top):
+                rng = f"{low}-{top}" if top is not None else f"at least {low}"
+                out.append(f"{where}.set.{k} is a number, {rng} ({field} in dollars, or "
+                           "percent for a placement)")
+    if not creates and old == new and not out:
+        out.append(f"{where}.set.to is the same as set.from: that is no change")
+    return out
+
+
+def _check_structured(m: dict, where: str, action: str) -> list[str]:
+    """An Amazon change carries what a skill needs to make it safely: the field,
+    the value today and the value to write, and its check and stop rule as data.
+    Other moves may carry check and stop too; a test that switches campaigns
+    off and on carries its schedule."""
+    out: list[str] = []
+    if action in SET_FIELD:
+        out += _check_set(m, where, action)
+    if action in AMAZON_ACTIONS:
+        out += _measure(m.get("check"), where, "check", then=False)
+        out += _measure(m.get("stop"), where, "stop", then=True)
+    else:
+        if isinstance(m.get("check"), dict) and "metric" in m["check"]:
+            out += _measure(m["check"], where, "check", then=False)
+        if m.get("stop") is not None:
+            out += _measure(m["stop"], where, "stop", then=True)
+    if action == "test" and m.get("set") is not None:
+        st, sched = m["set"], m.get("schedule")
+        if not (isinstance(st, dict) and st.get("field") == "state"
+                and st.get("from") == "enabled" and st.get("to") == "paused"):
+            out.append(f"{where}.set on a test is {{\"field\": \"state\", \"from\": \"enabled\", "
+                       "\"to\": \"paused\"}: the entity it switches off")
+        weeks = sched.get("off_weeks") if isinstance(sched, dict) else None
+        if not (isinstance(weeks, list) and weeks and all(
+                isinstance(w, int) and not isinstance(w, bool) and 1 <= w <= 26 for w in weeks)
+                and len(set(weeks)) == len(weeks)):
+            out.append(f"{where}.schedule.off_weeks is required for a test that switches it "
+                       "off: the rollout weeks (1-26) it is paused; it is on in the others")
+    return out
+
+
+# ── the story: the one page and the presentation ────────────────────────────────
+
+#: The highest reading grade (Flesch-Kincaid) the story may read at, and the
+#: longest sentence it may hold. The owner reads it in a minute.
+STORY_GRADE = 10
+STORY_SENTENCE_WORDS = 20
+#: No one sentence of six words or more may read harder than this: a plain
+#: average must not hide a line of jargon.
+STORY_SENTENCE_GRADE = 14
+STORY_ICONS = ("lamp", "swap", "target", "cut", "flask", "flag", "box", "down", "up", "coin",
+               "shield", "tag", "star", "alert", "clock", "doc", "check", "question")
+STORY_TONES = ("bad", "good", "base", "muted", "dark")
+CHART_KINDS = ("bars", "split", "scale")
+#: (field, limit) for each part of the story; every part that states a number
+#: names the claims it comes from.
+_STORY_PARTS = {
+    "numbers": ((2, 4), (("label", 18), ("now", 10)), (("was", 24), ("change", 12)), True),
+    "points": ((1, 4), (("title", 60), ("sub", 160)), (("note", 90), ("big", 10),
+                                                         ("big_text", 120)), True),
+    "leaks": ((0, 3), (("name", 20), ("big", 10), ("text", 130)), (("unit", 12),
+                                                                  ("cost", 50)), True),
+    "keep": ((0, 4), (("big", 12), ("text", 70)), (), True),
+    "callouts": ((0, 2), (("big", 14), ("text", 110)), (), True),
+    "plan": ((3, 3), (("when", 12), ("title", 24), ("text", 90)), (), False),
+    "asks": ((0, 3), (("question", 70), ("why", 90)), (), False),
+}
+
+
+def _syllables(word: str) -> int:
+    w = re.sub(r"[^a-z]", "", word.lower())
+    if not w:
+        return 0
+    if len(w) <= 3:
+        return 1
+    w = re.sub(r"(?:[^laeiouy]es|ed|[^laeiouy]e)$", "", w)
+    w = re.sub(r"^y", "", w)
+    return max(1, len(re.findall(r"[aeiouy]{1,2}", w)))
+
+
+def reading_grade(texts: list[str]) -> tuple[float, str | None]:
+    """The Flesch-Kincaid grade of a set of short texts, each its own sentence
+    at least, and the longest sentence when it runs past the limit."""
+    sentences = [s for t in texts for s in re.split(r"(?<=[.?!])\s+", t.strip())
+                 if re.search(r"[A-Za-z]{2}", s)]
+    words = [w for s in sentences for w in re.findall(r"[A-Za-z][A-Za-z'’]*", s)]
+    if not sentences or not words:
+        return 0.0, None
+    grade = 0.39 * len(words) / len(sentences) + \
+        11.8 * sum(map(_syllables, words)) / len(words) - 15.59
+    longest = max(sentences, key=lambda s: len(re.findall(r"[A-Za-z][A-Za-z'’]*", s)))
+    too_long = longest if len(re.findall(r"[A-Za-z][A-Za-z'’]*", longest)) > \
+        STORY_SENTENCE_WORDS else None
+    return round(grade, 1), too_long
+
+
+def _check_chart(chart, where: str) -> list[str]:
+    if chart is None:
+        return []
+    if not isinstance(chart, dict) or chart.get("kind") not in CHART_KINDS:
+        return [f"{where}.kind is one of {', '.join(CHART_KINDS)}"]
+    out = []
+    if not _line(chart.get("title"), 60):
+        out.append(f"{where}.title is required (≤60 chars): what the chart shows")
+    rows = chart.get("rows")
+    lo, hi = (2, 3) if chart["kind"] == "split" else (1, 4) if chart["kind"] == "scale" \
+        else (2, 5)
+    if not isinstance(rows, list) or not lo <= len(rows) <= hi:
+        return out + [f"{where}.rows holds {lo}-{hi} rows of {{label, value, shown, tone}}"]
+    for i, r in enumerate(rows):
+        w = f"{where}.rows[{i}]"
+        if not isinstance(r, dict) or not _line(r.get("label"), 28) or not _number(r.get("value")):
+            out.append(f"{w} needs a label (≤28) and a number value")
+            continue
+        if r["value"] < 0 or (chart["kind"] == "scale" and r["value"] > 200):
+            out.append(f"{w}.value is 0 or more (a scale is in percent, to 200)")
+        if r.get("shown") is not None and not _line(r["shown"], 16):
+            out.append(f"{w}.shown is how the value is printed (≤16 chars)")
+        if r.get("note") is not None and not _line(r["note"], 24):
+            out.append(f"{w}.note is ≤24 chars")
+        if r.get("tone", "base") not in STORY_TONES:
+            out.append(f"{w}.tone is one of {', '.join(STORY_TONES)}")
+    if chart["kind"] == "scale":
+        line = chart.get("line")
+        if not (isinstance(line, dict) and _line(line.get("label"), 28)
+                and _number(line.get("value")) and 0 < line["value"] <= 200):
+            out.append(f"{where}.line is {{label, value}}: the break-even the points are read "
+                       "against, in percent")
+    return out
+
+
+def _check_story(story, claims: dict) -> list[str]:
+    """The one page and the presentation, in the owner's words: short parts,
+    each that states a number naming the claims it comes from, at a reading
+    grade of 10 or under. Whether each part says only what its claims show is
+    the reviewer's (R10)."""
+    if not isinstance(story, dict):
+        return ["story is required: the one-page story and the presentation, in short "
+                "plain words (skill ppc-story): {headline, lede, numbers, points, leaks, "
+                "keep, plan, callouts, asks}"]
+    out: list[str] = []
+    texts: list[str] = []
+
+    def line(value, limit, where, required=True):
+        if value is None and not required:
+            return
+        if not _line(value, limit):
+            out.append(f"story.{where} is {'required, ' if required else ''}≤{limit} chars; "
+                       f"{ONE_LINE}")
+        else:
+            texts.append(value)
+
+    def cited(part, where):
+        ids = _ids(part.get("claims"))
+        if not ids:
+            out.append(f"story.{where}.claims names the claims its numbers come from")
+        for ref in ids:
+            if ref not in claims:
+                out.append(f"story.{where} names claim {ref!r}, which is not in claims")
+
+    line(story.get("headline"), 60, "headline")
+    if isinstance(story.get("headline"), str) and \
+            len(story["headline"].split()) > 9:
+        out.append("story.headline is 9 words or fewer")
+    accent = story.get("accent")
+    if accent is not None and not (_line(accent, 30) and isinstance(story.get("headline"), str)
+                                   and accent in story["headline"]):
+        out.append("story.accent is a word or two of the headline, as it is written there")
+    line(story.get("lede"), 160, "lede")
+    for key, ((lo, hi), need, may, cites) in _STORY_PARTS.items():
+        parts = story.get(key, [])
+        if not isinstance(parts, list) or not lo <= len(parts) <= hi:
+            out.append(f"story.{key} holds {lo}-{hi} parts" if lo != hi else
+                       f"story.{key} holds {lo} parts")
+            continue
+        for i, part in enumerate(parts):
+            where = f"{key}[{i}]"
+            if not isinstance(part, dict):
+                out.append(f"story.{where} is an object")
+                continue
+            for name, limit in need:
+                line(part.get(name), limit, f"{where}.{name}")
+            for name, limit in may:
+                line(part.get(name), limit, f"{where}.{name}", required=False)
+            if cites:
+                cited(part, where)
+            if part.get("icon") is not None and part["icon"] not in STORY_ICONS:
+                out.append(f"story.{where}.icon is one of {', '.join(STORY_ICONS)}")
+            for c in ("chart", "chart2"):
+                out += _check_chart(part.get(c), f"story.{where}.{c}")
+            if key == "numbers" and part.get("better") not in (True, False, None):
+                out.append(f"story.{where}.better is true (good news), false or null")
+            if key == "callouts" and part.get("tone", "good") not in ("good", "warn"):
+                out.append(f"story.{where}.tone is good or warn")
+            if key == "plan":
+                items = part.get("items", [])
+                if not isinstance(items, list) or len(items) > 3:
+                    out.append(f"story.{where}.items holds up to 3 short lines")
+                else:
+                    for j, it in enumerate(items):
+                        line(it, 30, f"{where}.items[{j}]")
+    # The answer to the owner's worry is shown only beside the worry itself
+    # (answer.worry); without one it is left off the pages, not refused.
+    worry = story.get("worry")
+    if worry is not None:
+        if not isinstance(worry, dict):
+            out.append("story.worry is {answer, why, chart, claims}")
+        else:
+            line(worry.get("answer"), 40, "worry.answer")
+            line(worry.get("why"), 140, "worry.why")
+            cited(worry, "worry")
+            out += _check_chart(worry.get("chart"), "story.worry.chart")
+    grade, long = reading_grade(texts)
+    for text in texts:
+        for sentence in re.split(r"(?<=[.?!])\s+", text.strip()):
+            if len(re.findall(r"[A-Za-z][A-Za-z'’]*", sentence)) >= 6 and \
+                    reading_grade([sentence])[0] > STORY_SENTENCE_GRADE:
+                out.append(f"story: \"{sentence[:120]}\" is too hard to read (grade "
+                           f"{reading_grade([sentence])[0]}). Say it in short, common words")
+    if grade > STORY_GRADE:
+        out.append(f"story reads at grade {grade}; keep it at {STORY_GRADE} or under: short "
+                   "sentences and short, common words")
+    if long:
+        out.append(f"story has a sentence over {STORY_SENTENCE_WORDS} words: "
+                   f"\"{long[:120]}\". Split it")
     return out
 
 
@@ -1268,8 +1579,16 @@ def _contract() -> str:
         f' "moves": [{{"id": "M1", "action": {actions}, "entity": {{"type", "name", '
         '"campaign_id", "ad_group_id", "keyword_id", "target_id", "keyword_text", '
         '"match_type", "placement"}, "today", "change_to", "why", "expected_monthly": '
-        '{"spend", "sales"}, "week": 1-12, "check": {"day", "expect"}, "stop_rule", '
-        f'"claims": [...], "tier": 0 (do now) | {tiers}}}],',
+        '{"spend", "sales"}, "week": 1-12, "check": {"day", "expect", "metric", "op", '
+        '"value", "of"}, "stop_rule", "stop": {"metric", "op", "value", "then": undo|pause, '
+        '"min_clicks", "min_orders"}, "set": {"field", "from", "to"}, "schedule": '
+        f'{{"off_weeks"}} (test), "claims": [...], "tier": 0 (do now) | {tiers}}}],',
+        ' "story": the one page and the presentation (skill ppc-story): {"headline", '
+        '"accent", "lede", "numbers", "points", "leaks", "worry", "keep", "plan", '
+        '"callouts", "asks"}, each part that states a number naming its claims; grade 10 '
+        'or under.',
+        ' An Amazon change carries set, check.metric/op/value and stop as data: the '
+        'fields, metrics and values are in skill ppc-execution-plan.',
         ' "playbook": {"strategy": {"primary": <strategy id>|null, "also": [≤2 strategy '
         'ids], "why", "goal_owner": <index of the owner_inputs answer that says what '
         'they want; the page quotes it>, '

@@ -62,5 +62,44 @@ it, and tells him exactly what to do about it.
   it works.
 
 The report contract (the JSON the platform accepts) is in your brief. The
-platform renders the presentation, workbook and change sheet from it; the
+platform renders the readable report, workbook and change sheet from it; the
 words on them are yours.
+
+## The one page and the presentation (`story`)
+
+The platform also renders `ppc-story.html` (one page, read in a minute) and
+`ppc-presentation.html` (one idea a slide; it prints one slide a page, so the
+owner can save it as a PDF) from the report's `story`. Write it last, from the
+claims you already proved. Write it as the owner of an agency talks to a busy
+brand manager: say more with fewer words, and let a chart carry what a
+sentence cannot.
+
+- **Grade 10 or under.** The gate measures it and refuses more. Short
+  sentences (20 words at most), short common words. "The extra money did not
+  pay", not "marginal returns deteriorated".
+- **No new facts.** Every part that shows a number names the claims it comes
+  from (`claims`), and says nothing they do not. The reviewer checks it (R10).
+- **Round for the eye.** "$61k", "27%", "+50%": the proof keeps the exact
+  figure.
+
+| Part | What it holds | Limits |
+|---|---|---|
+| `headline` | The answer in one line. `accent`: the word or two to colour | 9 words, 60 chars |
+| `lede` | The two sentences under it | 160 chars |
+| `numbers` | 2-4 key numbers: `label`, `now`, `was`, `change`, `better` (true, false or null), `claims` | label 18, now 10 |
+| `points` | 1-4 things that happened: `title`, `sub`, a `chart` (and `chart2`), `big` + `big_text`, `note`, `claims` | title 60, sub 160 |
+| `leaks` | Up to 3 fixes worth money: `name`, `big`, `unit`, `text`, `cost`, `icon`, `chart`, `claims` | text 130 |
+| `worry` | The answer to what worries the owner (`answer.worry`): `answer`, `why`, `chart`, `claims` | answer 40 |
+| `keep` | Up to 4 things to leave alone: `big`, `text`, `icon`, `claims` | text 70 |
+| `plan` | Exactly 3 steps: `when`, `title`, `text`, up to 3 `items` | title 24 |
+| `callouts` | Up to 2 boxed numbers: `big`, `text`, `tone` (good or warn), `claims` | text 110 |
+| `asks` | Up to 3 questions for the owner: `question`, `why` | question 70 |
+
+A chart is `{"kind", "title", "rows": [{"label", "value", "shown", "note",
+"tone"}]}`. `bars` compares 2-5 values on one scale. `split` shows the parts of
+one whole (2-3). `scale` places 1-4 percents against a `line` (`{label,
+value}`, the break-even): the zone under it pays, the zone over it does not.
+`value` sets the length; `shown` is what is printed ("+20%", "$78k"). `tone`
+is `bad`, `good`, `base`, `muted` or `dark`; red is for money lost, green for
+money made. Icons: lamp, swap, target, cut, flask, flag, box, down, up, coin,
+shield, tag, star, alert, clock, doc, check, question.

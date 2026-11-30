@@ -1,6 +1,6 @@
 """The audit as a workbook, and the change sheet a brand manager uploads.
 
-The deck says what to change; this is where somebody goes to do it:
+The presentation says what to change; this is where somebody goes to do it:
 
 * **Summary** — the answer, the bands, the tiers.
 * **Claims** — every claim, money first, with its test, confidence and evidence.
@@ -14,7 +14,7 @@ The deck says what to change; this is where somebody goes to do it:
   placements or products behind it.
 * **Limits** — not covered, assumptions, what the owner told us.
 
-Written by the platform from the checked report, like the deck and the page.
+Written by the platform from the checked report, like the other pages.
 """
 
 from __future__ import annotations
@@ -134,7 +134,10 @@ def change_rows(report: dict) -> list[dict]:
                                                                 "campaign" else ""),
                     "Ad Group Name": e.get("ad_group_name") or "",
                     "Move": m["id"], "Week": m["week"], "Why": m["why"]})
-        to = m.get("change_to")
+        # The value as data where the report gives it; its words otherwise.
+        st = m.get("set")
+        to = st.get("to") if isinstance(st, dict) and st.get("to") is not None \
+            else m.get("change_to")
         action = m["action"]
         if action == "budget":
             row.update({"Entity": "Campaign", "Operation": "Update", "Daily Budget": to})

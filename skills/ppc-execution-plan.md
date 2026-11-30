@@ -24,6 +24,45 @@ Each move in the report carries:
 | stop rule | after 14 days and 60+ extra clicks, ACoS > 34% → budget back to $150 |
 | claims | the claim ids that justify it |
 
+## The same move, as data a skill can act on
+
+The platform ships skills that make the moves in Claude with an Amazon Ads
+connector. A skill does not read your sentences; it reads these fields, and the
+gate refuses an Amazon change without them:
+
+```json
+"set":   {"field": "daily_budget", "from": 150, "to": 210},
+"check": {"day": 10, "expect": "serving 20h+, ACoS under 31%",
+          "metric": "acos", "op": "<=", "value": 31},
+"stop":  {"metric": "acos", "op": ">", "value": 34, "min_clicks": 60, "then": "undo"}
+```
+
+- **set**: the one field the change writes. `from` is the value Amazon has
+  now, exactly as the data shows it: the skill reads it live and skips the move
+  if it differs. `to` is the value it writes, never more. For something new
+  (keyword, target, negative, campaign) `from` is `null`. Fields:
+  budget → `daily_budget`; bid, keyword_add, target_add → `bid`; placement →
+  `placement_adjustment` (0-900, percent); bidding_strategy → `bidding_strategy`
+  (`down_only`, `up_and_down`, `fixed`); pause → `state` (`enabled` →
+  `paused`); negative_add → `state` (`null` → `enabled`); campaign_create →
+  `daily_budget`.
+- **check**: your sentence, plus the one number that decides it: `metric`
+  (`spend_per_day`, `ad_sales_per_day`, `acos`, `orders`, `clicks`, `cpc`,
+  `total_sales_per_day`, `refund_rate`, `units_per_session`,
+  `serving_hours`), `op` (`<` `<=` `>` `>=`), `value`, and `of` when it is not
+  the entity's own (`account`, `advertised_asins`). Percents are written as 40
+  for 40%.
+- **stop**: the same, plus `then` (`undo` puts `set.from` back, `pause` pauses
+  it) and the minimum `min_clicks` / `min_orders` before it may fire. Keep
+  `stop_rule` as the sentence the owner reads.
+- **A test that switches campaigns off and on** carries
+  `set: {"field": "state", "from": "enabled", "to": "paused"}` and
+  `schedule: {"off_weeks": [1, 3, 5, 7]}`; its `check` is read as the on-weeks
+  average minus the off-weeks average.
+- **Fill every Amazon ID.** A move without the IDs a skill needs (the campaign
+  for a budget, the keyword or target for a bid, campaign and ad group for
+  anything new) is listed for a person to do by hand.
+
 ## Who, or what, makes the change
 
 Ask the owner whether a tool or an agency changes bids and budgets

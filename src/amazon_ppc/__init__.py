@@ -51,6 +51,7 @@ DATA = "ppc-data.json"
 ANALYSIS = "ppc-analysis.json"
 HISTORY_DAYS = 60
 MEDIA = {".md": "text/markdown", ".html": "text/html", ".csv": "text/csv",
+         ".json": "application/json",
          ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}
 RECEIPT_FIELDS = 400
 

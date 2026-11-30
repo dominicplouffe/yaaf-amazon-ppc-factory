@@ -1,6 +1,6 @@
 """The playbook: how Amazon advertising accounts are run, as data.
 
-Fourteen strategies and the twenty-eight tactics that serve them, distilled
+Fourteen strategies and the thirty tactics that serve them, distilled
 from how account managers describe their own work. Each tactic names the
 situation it is for (`when`), what a manager who uses it does (`do`), where
 each shows in Amazon's data (`look`, `footprint`), and what would prove it
@@ -129,6 +129,17 @@ TACTICS: tuple[Tactic, ...] = (
            "campaign they came from",
            "harvested terms selling more at the same or lower ACoS than where they were found",
            helps=("change_history",)),
+    Tactic("t.unnegate", "Lift negatives that block terms which sell elsewhere",
+           "a negated search term or target sells at or under the goal in another campaign",
+           "lift the negative where it blocks the term and retest it at a modest bid",
+           ("s.scale", "s.profitability"), ("search_terms", "targeting"),
+           "negative keywords and targets beside the search-term report: negated terms "
+           "with orders at or under the goal in a campaign where they are not negated",
+           "negatives removed or archived in the change history, and the lifted terms "
+           "buying clicks again in the campaign that had blocked them",
+           "the lifted terms selling at or under the goal there, with the account's wasted "
+           "spend not rising",
+           helps=("change_history",)),
     Tactic("t.expand_keywords", "Expand keyword and product coverage",
            "impressions flatten while ACoS is at the goal",
            "add new keywords and product targets",
@@ -138,12 +149,28 @@ TACTICS: tuple[Tactic, ...] = (
            "the new targets adding sales the old ones did not lose",
            helps=("search_market", "impression_share", "change_history",
                   "keyword_recommendations")),
+    Tactic("t.auto_catchall", "Run an automatic catch-all campaign",
+           "shoppers search in ways the account's keywords and targets do not cover",
+           "run a low-bid automatic campaign across the advertised products, with the terms "
+           "already harvested or cut negated in it, to find new converting searches",
+           ("s.scale", "s.efficiency"), ("ad_performance", "targeting"),
+           "campaigns by targeting type: whether an automatic campaign covers the advertised "
+           "products; converting search terms that no manual keyword or target holds",
+           "an enabled automatic campaign over the advertised products, bid under the manual "
+           "campaigns, with negatives for the terms they already hold",
+           "the catch-all bringing new converting search terms at or under the goal, and "
+           "those terms then harvested into manual campaigns",
+           helps=("search_terms", "campaign_settings")),
     Tactic("t.placement", "Pay more for the placements that convert",
            "top-of-search converts better than the rest",
-           "raise that placement's modifier and lower the base bid",
+           "raise that placement's modifier and lower the base bid; take the modifier off "
+           "a placement that converts no better than the rest",
            ("s.profitability", "s.rank"), ("placements", "campaign_settings"),
-           "placement report: conversion and ACoS by placement, per campaign",
-           "placement bid adjustments set on the campaigns where top-of-search wins",
+           "placement report beside each campaign's placement modifiers: conversion and ACoS "
+           "by placement, read against the premium its modifier pays",
+           "placement bid adjustments set on the campaigns where top-of-search wins; a "
+           "modifier on a placement that converts no better than the rest is the tactic "
+           "misapplied, and the fix is the modifier, not the keywords",
            "the favoured placement taking more of the spend at an ACoS under the rest's",
            helps=("change_history",)),
     Tactic("t.daypart", "Bid by time of day",

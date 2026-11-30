@@ -16,9 +16,10 @@ investigates; yaaf holds what makes the result trustworthy, for every plugin:
 - the review is bound to the report's exact hash, written by a seat that did
   not publish it, with every load-bearing number re-derived against the
   report's own;
-- the pages (`ppc-audit.md`, `.html`, `.xlsx`, `ppc-changes.csv`) are rendered
-  here from the accepted report and stored by the platform. No seat can write
-  them, and the HTML deck is stamped with a policy that runs no script;
+- the pages (`ppc-audit.md`, `.xlsx`, `ppc-changes.csv`, the one-page story
+  and the presentation, and the skills bundle) are rendered here from the accepted report and stored by the
+  platform. No seat can write them, and the HTML pages are stamped with a policy
+  that runs no script;
 - the platform's own first pass (`plugin_action(name='analysis')`) reaches the
   account only through the gateway, and only through the tools the chairman
   allows.
@@ -60,7 +61,9 @@ library has none of them (a role already in the library is left as it is). Conne
 | `ppc-data.json`, `ppc-analysis.json` | The account pull, the standard checks and a first reading of the playbook | The platform, through `plugin_action(name='analysis')` |
 | `ppc-audit.json` | The report: every claim with its evidence and receipts | The crew, gated by `check_artifact` |
 | `ppc-audit-review.json` | The review: verdict, rubric, re-derived numbers | A seat that did not publish the audit |
-| `ppc-audit.md`, `.html`, `.xlsx`, `ppc-changes.csv` | The client's pages | Rendered here and stored by the platform. Drafts until reviewed |
+| `ppc-audit.md`, `.xlsx`, `ppc-changes.csv` | The full report, the workbook and the change sheet | Rendered here and stored by the platform. Drafts until reviewed |
+| `ppc-story.html`, `ppc-presentation.html` | The story for the owner: one page read in a minute, and a presentation (one idea a slide; prints one slide a page, to PDF from any browser). Drawn only from the report's `story`, at a reading grade of 10 or under | Rendered here. No script, nothing fetched. Drafts until reviewed |
+| `ppc-changes.json`, `ppc-skills-readme.md`, `ppc-skill-*.md` | The skills that carry out the plan in Claude with an Amazon Ads connector: make each week's changes (reading the live value first), check them on their day, run the on-off test, and list the listing fixes | Rendered here from the moves. A draft's skills refuse to run |
 
 Each seat gets the playbook in `skills/`, plus the kit via
 `plugin_file(name='kit')`.
@@ -92,11 +95,13 @@ The repo follows the layout and names that `yaaf plugin new` writes:
 | `yaaf-plugin.toml` | The manifest: the kind, its modes (audit open; operate declared, closed), every capability |
 | `src/amazon_ppc/__init__.py` | The plugin's hooks |
 | `src/amazon_ppc/contract.py` | The report's contract, the review rubric and the rendering |
-| `src/amazon_ppc/playbook.py` | The playbook: 14 strategies and 28 tactics, where each shows in Amazon's data, and the platform's first reading of them. It names no brand, product or person |
+| `src/amazon_ppc/playbook.py` | The playbook: 14 strategies and 30 tactics, where each shows in Amazon's data, and the platform's first reading of them. It names no brand, product or person |
 | `src/amazon_ppc/ppckit.py` | The arithmetic every seat imports (standard library only) |
 | `src/amazon_ppc/data.py`, `checks.py`, `forecast.py`, `backtest.py` | The `analysis` action's pull and computations |
 | `src/amazon_ppc/fields.py` | Which data an audit may rest on: a platform field someone can type in is never evidence |
-| `src/amazon_ppc/deck.py`, `workbook.py` | The HTML deck and the workbook |
+| `src/amazon_ppc/workbook.py` | The workbook and the change sheet |
+| `src/amazon_ppc/story.py` | The one-page story and the presentation, laid out from `story` |
+| `src/amazon_ppc/skills.py` | The skills bundle, rendered from the report's moves |
 | `src/amazon_ppc/adapters/qore.py` | The one place that knows a vendor's tool names |
 | `skills/` | The playbook, handed to every seat |
 | `roles/`, `crews/` | The PPC Lead and Reviewer, and the crew an audit starts with |

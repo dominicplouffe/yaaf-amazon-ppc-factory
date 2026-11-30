@@ -21,8 +21,8 @@ SKILL = (ROOT / "skills" / "ppc-playbook.md").read_text()
 
 
 def test_the_table_holds_together():
-    assert len(P.STRATEGIES) == 14 and len(P.TACTICS) == 28
-    assert len(P.BY_TACTIC) == 28 and len(P.BY_STRATEGY) == 14
+    assert len(P.STRATEGIES) == 14 and len(P.TACTICS) == 30
+    assert len(P.BY_TACTIC) == 30 and len(P.BY_STRATEGY) == 14
     served = set()
     for t in P.TACTICS:
         assert t.strategies and set(t.strategies) <= set(P.BY_STRATEGY), t.key
@@ -263,7 +263,24 @@ def test_display_spend_shows_and_a_thin_pull_is_read_without_raising():
                        "account_daily": [{"date": d, "spend": 1, "ad_sales": 0,
                                           "ad_orders": 0} for d in days]})
     result = P.read(thin)
-    assert result["leads"] == [] and len(result["not_read"]) == 28
+    assert result["leads"] == [] and len(result["not_read"]) == 30
+
+
+def test_hint_only_tactics_reach_the_seat_as_where_to_look():
+    """Lifting stale negatives and the automatic catch-all have no reader on
+    purpose: the platform makes no first reading of them, so every pull lists
+    them as not read, with where to look and what shows them in use."""
+    for bundle in (_pulled(), _pulled(healthy=True)):
+        result = P.read(bundle)
+        assert not {"t.unnegate", "t.auto_catchall"} & {x["tactic"] for x in result["leads"]}
+        hints = {x["tactic"]: x for x in result["not_read"]}
+        for key in ("t.unnegate", "t.auto_catchall"):
+            tactic = P.BY_TACTIC[key]
+            assert hints[key]["look"] == tactic.look and hints[key]["footprint"] == tactic.footprint
+    assert "negated terms" in P.BY_TACTIC["t.unnegate"].look
+    assert "automatic campaign" in P.BY_TACTIC["t.auto_catchall"].footprint
+    # The placement tactic tells the seat to read each placement against its modifier.
+    assert "modifier" in P.BY_TACTIC["t.placement"].look
 
 
 def test_a_suggestion_is_made_only_where_both_answers_are_known():
