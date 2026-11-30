@@ -36,7 +36,7 @@ checked.
 | R7 | **Sees the constraints** | Spend increases on products without stock cover; returns, Buy Box, price or rating gaps ignored |
 | R8 | **Executable** | A recommendation without entity, today's value, new value, why that number, week, check-in and stop rule; manual bid changes on an account the owner says a tool bids for, with nothing said about how they survive it |
 | R9 | **Honest** | Padding; a healthy area not said to be healthy; a tier filled beyond the evidence; not-covered areas missing |
-| R10 | **Tells a story** | No front-loaded answer; chapters without a takeaway; jargon instead of plain English; the owner named what worries them most (`owner_inputs`) and `answer.worry` does not answer it from the data |
+| R10 | **Tells a story** | No front-loaded answer; chapters without a takeaway; jargon instead of plain English; the owner named what worries them most (`owner_inputs`) and `answer.worry` does not answer it from the data; `story` (the one page and the presentation) shows a number, a cause or a size its claims do not, or a chart whose values differ from its claims |
 | R11 | **Reads the playbook** | A tactic called working or not working without a before and after (or a comparison inside the account) that survives stock, price, Buy Box, deals and season; "in use" read from a snapshot when the change history was available; a missed tactic whose situation is not in the data; a strategy the tactics in use do not add up to; a tactic marked not applicable or not assessed when the data to judge it was there; `goal_owner` pointing at an answer that does not state what the owner wants |
 
 For R11, open `playbook` in the audit and take the verdicts worth the most

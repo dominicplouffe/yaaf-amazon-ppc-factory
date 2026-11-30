@@ -262,6 +262,159 @@
    ]
   }
  ],
+ "story": {
+  "headline": "Your ads pay. They could find more buyers.",
+  "accent": "more buyers",
+  "lede": "You spend $61k a month at 27% ACoS. Two of your best campaigns stop by 2 pm.",
+  "numbers": [
+   {
+    "label": "Ad spend a month",
+    "now": "$61k",
+    "claims": [
+     "C1"
+    ]
+   },
+   {
+    "label": "ACoS",
+    "now": "27%",
+    "claims": [
+     "C1"
+    ]
+   },
+   {
+    "label": "TACoS",
+    "now": "9%",
+    "claims": [
+     "C1"
+    ]
+   },
+   {
+    "label": "Wasted clicks",
+    "now": "0.7%",
+    "change": "of spend",
+    "better": true,
+    "claims": [
+     "C6"
+    ]
+   }
+  ],
+  "points": [
+   {
+    "title": "Your best campaigns stop at 2 pm.",
+    "sub": "Two campaigns at 16% ACoS run out of budget. One at 41% runs all day.",
+    "chart": {
+     "kind": "bars",
+     "title": "ACoS by campaign",
+     "rows": [
+      {
+       "label": "Out of budget",
+       "note": "2 campaigns",
+       "value": 16,
+       "shown": "16%",
+       "tone": "good"
+      },
+      {
+       "label": "Runs all day",
+       "note": "1 campaign",
+       "value": 41,
+       "shown": "41%",
+       "tone": "bad"
+      }
+     ]
+    },
+    "big": "$900",
+    "big_text": "a month of sales they miss.",
+    "claims": [
+     "C8"
+    ]
+   }
+  ],
+  "leaks": [
+   {
+    "name": "Broad match",
+    "big": "4",
+    "unit": "terms",
+    "icon": "target",
+    "text": "Four search terms sell at 12% ACoS but have no exact keyword.",
+    "cost": "About $400 a month",
+    "claims": [
+     "C7"
+    ]
+   },
+   {
+    "name": "Top of search",
+    "big": "+50%",
+    "unit": "bid",
+    "icon": "tag",
+    "text": "You pay more for top of search. It sells no better.",
+    "claims": [
+     "C9"
+    ]
+   }
+  ],
+  "worry": {
+   "answer": "No. Waste is small.",
+   "why": "Only 0.7% of spend goes to clicks that never sell. The loss is the sales your best campaigns miss.",
+   "claims": [
+    "C6",
+    "C8"
+   ]
+  },
+  "keep": [
+   {
+    "big": "14%",
+    "text": "Exact-match campaigns convert this well.",
+    "icon": "star",
+    "claims": [
+     "C4"
+    ]
+   },
+   {
+    "big": "0.7%",
+    "text": "Waste where you prune keywords.",
+    "icon": "cut",
+    "claims": [
+     "C6"
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "when": "Week 1",
+    "title": "Fund the winners",
+    "text": "Raise the budget on the line that runs out.",
+    "items": [
+     "$150 to $210 a day"
+    ]
+   },
+   {
+    "when": "Week 2",
+    "title": "Harvest",
+    "text": "Give the four broad terms their own exact keywords."
+   },
+   {
+    "when": "Week 4",
+    "title": "Read, then grow",
+    "text": "Keep what the check-in says works."
+   }
+  ],
+  "callouts": [
+   {
+    "big": "$1,800",
+    "text": "more a month fits. New buyers come back to reorder.",
+    "tone": "good",
+    "claims": [
+     "C3"
+    ]
+   }
+  ],
+  "asks": [
+   {
+    "question": "What does a product cost you?",
+    "why": "It sets your real break-even."
+   }
+  ]
+ },
  "moves": [
   {
    "id": "M1",
