@@ -92,7 +92,7 @@ The repo follows the layout and names that `yaaf plugin new` writes:
 | `yaaf-plugin.toml` | The manifest: the kind, its modes (audit open; operate declared, closed), every capability |
 | `src/amazon_ppc/__init__.py` | The plugin's hooks |
 | `src/amazon_ppc/contract.py` | The report's contract, the review rubric and the rendering |
-| `src/amazon_ppc/playbook.py` | The playbook: 14 strategies and 28 tactics, where each shows in Amazon's data, and the platform's first reading of them. It names no brand, product or person |
+| `src/amazon_ppc/playbook.py` | The playbook: 14 strategies and 30 tactics, where each shows in Amazon's data, and the platform's first reading of them. It names no brand, product or person |
 | `src/amazon_ppc/ppckit.py` | The arithmetic every seat imports (standard library only) |
 | `src/amazon_ppc/data.py`, `checks.py`, `forecast.py`, `backtest.py` | The `analysis` action's pull and computations |
 | `src/amazon_ppc/fields.py` | Which data an audit may rest on: a platform field someone can type in is never evidence |

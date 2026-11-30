@@ -524,6 +524,16 @@
     "id": "t.anomaly_response",
     "verdict": "not_applicable",
     "why": "No day moved more than 12% from the day before"
+   },
+   {
+    "id": "t.unnegate",
+    "verdict": "not_applicable",
+    "why": "None of the 37 negated terms bought a click or an order in another campaign during the window"
+   },
+   {
+    "id": "t.auto_catchall",
+    "verdict": "not_applicable",
+    "why": "Every search term that sold came through a keyword or target the account already holds"
    }
   ]
  }

@@ -1,6 +1,6 @@
 ---
 name: ppc-playbook
-description: Load in phase 4 of the audit, before judging how the account is run. The 14 strategies and 28 tactics account managers use, the two questions that give each tactic its verdict (is the situation present, has the account acted on it), where each shows in Amazon's data, what proves a tactic is working, how the strategy is read upward from the tactics in use, and what the platform refuses.
+description: Load in phase 4 of the audit, before judging how the account is run. The 14 strategies and 30 tactics account managers use, the two questions that give each tactic its verdict (is the situation present, has the account acted on it), where each shows in Amazon's data, what proves a tactic is working, how the strategy is read upward from the tactics in use, and what the platform refuses.
 ---
 
 # How this account is run, and whether it is paying off
@@ -12,7 +12,7 @@ whatever anyone says about growth. Saying that, with proof, is often the
 sentence the owner did not have.
 
 The playbook below is how account managers describe their own work: 14
-strategies and the 28 tactics that serve them. You do not go looking for a
+strategies and the 30 tactics that serve them. You do not go looking for a
 tactic to praise. You ask the same two questions of the data for every one.
 
 ## Two questions, one verdict
@@ -45,7 +45,7 @@ tactic to praise. You ask the same two questions of the data for every one.
   Brand Analytics for a vendor). Then add `tried`: what you asked the source
   for and what came back.
 
-Finding that an account uses three tactics out of 28 is a complete answer. Do
+Finding that an account uses three tactics out of 30 is a complete answer. Do
 not pad. A healthy account has many `not_applicable`.
 
 **`not_applicable` is a finding, not a way out.** It says you looked and the
@@ -286,6 +286,16 @@ proves it is working. *Needs* is the data without which the platform marks it
 - **Proves it:** harvested terms selling more at the same or lower ACoS than where they were found.
 - **Needs:** search terms that triggered the ads, keyword and target performance with bids. Sharper with: the history of changes to bids, budgets, keywords and status.
 
+### `t.unnegate` — Lift negatives that block terms which sell elsewhere
+
+- **When:** a negated search term or target sells at or under the goal in another campaign.
+- **Do:** lift the negative where it blocks the term and retest it at a modest bid.
+- **Serves:** `s.scale`, `s.profitability`.
+- **Where the situation shows:** negative keywords and targets beside the search-term report: negated terms with orders at or under the goal in a campaign where they are not negated.
+- **In use when you see:** negatives removed or archived in the change history, and the lifted terms buying clicks again in the campaign that had blocked them.
+- **Proves it:** the lifted terms selling at or under the goal there, with the account's wasted spend not rising.
+- **Needs:** search terms that triggered the ads, keyword and target performance with bids. Sharper with: the history of changes to bids, budgets, keywords and status.
+
 ### `t.expand_keywords` — Expand keyword and product coverage
 
 - **When:** impressions flatten while ACoS is at the goal.
@@ -296,13 +306,23 @@ proves it is working. *Needs* is the data without which the platform marks it
 - **Proves it:** the new targets adding sales the old ones did not lose.
 - **Needs:** keyword and target performance with bids. Sharper with: Brand Analytics search query performance, top-of-search impression share, the history of changes to bids, budgets, keywords and status, suggested keywords and bids.
 
+### `t.auto_catchall` — Run an automatic catch-all campaign
+
+- **When:** shoppers search in ways the account's keywords and targets do not cover.
+- **Do:** run a low-bid automatic campaign across the advertised products, with the terms already harvested or cut negated in it, to find new converting searches.
+- **Serves:** `s.scale`, `s.efficiency`.
+- **Where the situation shows:** campaigns by targeting type: whether an automatic campaign covers the advertised products; converting search terms that no manual keyword or target holds.
+- **In use when you see:** an enabled automatic campaign over the advertised products, bid under the manual campaigns, with negatives for the terms they already hold.
+- **Proves it:** the catch-all bringing new converting search terms at or under the goal, and those terms then harvested into manual campaigns.
+- **Needs:** ad performance by campaign, ad group and ad type, keyword and target performance with bids. Sharper with: search terms that triggered the ads, budgets, bidding strategies and multipliers.
+
 ### `t.placement` — Pay more for the placements that convert
 
 - **When:** top-of-search converts better than the rest.
-- **Do:** raise that placement's modifier and lower the base bid.
+- **Do:** raise that placement's modifier and lower the base bid; take the modifier off a placement that converts no better than the rest.
 - **Serves:** `s.profitability`, `s.rank`.
-- **Where the situation shows:** placement report: conversion and ACoS by placement, per campaign.
-- **In use when you see:** placement bid adjustments set on the campaigns where top-of-search wins.
+- **Where the situation shows:** placement report beside each campaign's placement modifiers: conversion and ACoS by placement, read against the premium its modifier pays.
+- **In use when you see:** placement bid adjustments set on the campaigns where top-of-search wins; a modifier on a placement that converts no better than the rest is the tactic misapplied, and the fix is the modifier, not the keywords.
 - **Proves it:** the favoured placement taking more of the spend at an ACoS under the rest's.
 - **Needs:** performance by placement, budgets, bidding strategies and multipliers. Sharper with: the history of changes to bids, budgets, keywords and status.
 
