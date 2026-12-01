@@ -2128,7 +2128,7 @@ def _needs(why: str) -> str:
 
 
 def _band_target(band: dict):
-    """A band's target; a report accepted before 1.6 called it affordable_acos."""
+    """A band's target; a report accepted before 1.5.1 called it affordable_acos."""
     return band.get("target_acos", band.get("affordable_acos"))
 
 
