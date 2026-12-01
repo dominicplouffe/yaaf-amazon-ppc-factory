@@ -847,7 +847,21 @@
     "claims": [
      "C30"
     ],
-    "source": "Amazon Ads advertised product report, Sep 1 to Oct 30"
+    "source": "Amazon Ads advertised product report, Sep 1 to Oct 30",
+    "example": {
+     "of": "What Widget ads sold",
+     "rows": [
+      [
+       "All sales from Widget ads",
+       "$30,000"
+      ],
+      [
+       "Of that, the Gadget",
+       "$18,000"
+      ]
+     ],
+     "so": "Six dollars in ten went to the other product."
+    }
    },
    {
     "id": "S7",
@@ -883,7 +897,25 @@
     "claims": [
      "C8"
     ],
-    "source": "Amazon Ads campaign report by hour, Sep 1 to Oct 30"
+    "source": "Amazon Ads campaign report by hour, Sep 1 to Oct 30",
+    "example": {
+     "of": "Two campaigns on one daily budget",
+     "rows": [
+      [
+       "The one that stops by 2 pm",
+       "16% ACoS"
+      ],
+      [
+       "The one that runs all day",
+       "41% ACoS"
+      ],
+      [
+       "Sales missed a month",
+       "$900"
+      ]
+     ],
+     "so": "The cheap campaign goes dark first."
+    }
    },
    {
     "id": "S8",
@@ -914,7 +946,21 @@
     "claims": [
      "C3"
     ],
-    "source": "Amazon repeat purchase report, Sep 1 to Oct 30"
+    "source": "Amazon repeat purchase report, Sep 1 to Oct 30",
+    "example": {
+     "of": "One new buyer",
+     "rows": [
+      [
+       "On the first order",
+       "90% ACoS"
+      ],
+      [
+       "Over 12 months of orders",
+       "30% ACoS"
+      ]
+     ],
+     "so": "The first sale looks dear; the buyer is not."
+    }
    },
    {
     "id": "S9",
@@ -948,7 +994,25 @@
     "claims": [
      "C9"
     ],
-    "source": "Amazon Ads placement report, Sep 1 to Oct 30"
+    "source": "Amazon Ads placement report, Sep 1 to Oct 30",
+    "example": {
+     "of": "Every campaign's top-of-search setting",
+     "rows": [
+      [
+       "Extra paid for the top",
+       "50%"
+      ],
+      [
+       "ACoS at the top",
+       "22%"
+      ],
+      [
+       "ACoS everywhere else",
+       "22%"
+      ]
+     ],
+     "so": "The premium buys the same sale."
+    }
    },
    {
     "id": "S10",

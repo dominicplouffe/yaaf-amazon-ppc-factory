@@ -89,8 +89,9 @@ def test_a_growth_goal_leads_with_growth_not_with_savings():
     _refused(report, "answer.top starts with claim C9", "the owner's goal is growth",
              "the guardrail, not the story")
     report = _good()
-    _slide(report, "S7")["claims"] = ["C9"]
-    _slide(report, "S8")["claims"] = ["C9"]
+    for sid in ("S7", "S8"):  # both slides now rest on the fix, real case and all
+        _slide(report, sid).update(claims=["C9"],
+                                   example=copy.deepcopy(_slide(report, "S9")["example"]))
     _refused(report, "deck.read leads with 2 of 2 slides", "the owner's goal is growth")
     # An owner who asked for efficiency is not held to it.
     report["directives"][0].update(goal="profit")
@@ -535,3 +536,28 @@ def test_a_deck_is_checked_twice_before_it_is_published_and_not_forever():
     report["deck"]["rounds"] = copy.deepcopy(GOOD["deck"]["rounds"])
     report["deck"]["rounds"][0]["fixed"] = "C3 and M1 now agree at the campaign grain."
     assert isinstance(publish(report), Accept), publish(report)
+
+
+def test_a_complex_finding_is_shown_happening_once():
+    """The owner: when it is dense and important, words do not do it justice;
+    an example is worth its weight in gold."""
+    report = _good()
+    del _slide(report, "S7")["example"]
+    _refused(report, "S7.example is required on an insight slide",
+             "show him it happening once")
+    report = _good()
+    _slide(report, "S7")["example"]["rows"][2] = ["Sales missed a month", "$12,000"]
+    _refused(report, 'S7.example shows $12,000 for "Sales missed a month"',
+             "an example is a real case from the data")
+    report = _good()
+    _slide(report, "S7")["example"]["rows"] = [["Only one step", "16% ACoS"]]
+    _refused(report, "S7.example is {of (≤60), rows: 2-4")
+    # Welcome on any slide, owed only where the finding needs it; and it is
+    # the owner's page, so it is held to his words like the rest.
+    report = _good()
+    _slide(report, "S2")["example"] = {"of": "Each sales dollar",
+                                       "rows": [["Goes to ads", "9%"], ["ACoS on ad sales", "27%"]],
+                                       "so": "Most sales come without an ad."}
+    assert isinstance(publish(report), Accept), publish(report)
+    _slide(report, "S2")["example"]["so"] = "Read at the campaign grain."
+    _refused(report, '"grain": the crew\'s word')

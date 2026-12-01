@@ -151,6 +151,10 @@ def test_the_deck_is_what_the_pages_show():
         for slot in ("Business overview", "Current media coverage", "Opportunities"):
             assert slot in page, (name, slot)
         assert '<div class="card"></div>' not in page, name  # never an empty exhibit
+        for s in deck["slides"]:  # the real case, on every slide that carries one
+            if s.get("example"):
+                assert story._e(s["example"]["of"]) in page, (name, s["id"])
+                assert story._e(s["example"]["so"]) in page, (name, s["id"])
         up = deck["upside"]  # what it is worth, each figure as written
         assert story._e(up["title"]) in page, name
         for it in up["items"]:

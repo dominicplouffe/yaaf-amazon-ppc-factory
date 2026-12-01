@@ -813,6 +813,28 @@ h1.m{font-size:70u}
 .stack .tk:before{display:none}
 .stack .tk li{flex:1;font-size:29u;padding:22u 0 0 0;border-top:2u solid var(--ink)}
 .stack .tk li:before{display:none}
+.aside{flex:1;display:flex;flex-direction:column;gap:36u;min-width:0}
+.aside .tk{flex:none}
+.stack .aside{flex:none;display:grid;grid-template-columns:1fr 1fr;gap:48u;align-items:start}
+.stack .aside .tk{flex-direction:column;gap:20u}
+.stack .aside .tk li{padding-top:18u}
+.has-x.stack{gap:24u;justify-content:flex-end}
+.has-x.stack .card{padding:28u 44u 22u}
+.has-x.stack .chart h3{margin-bottom:16u}
+.has-x.stack .tbl{font-size:23u}
+.has-x.stack .tbl td{padding:11u 18u}
+.has-x.stack .kpi{padding:28u 36u}.has-x.stack .kpi .v{font-size:92u;margin:12u 0}
+.has-x.stack .chart svg{max-height:300u}
+.stack .xm{padding:20u 28u 22u}
+.stack .xo{font-size:30u;margin:4u 0 8u}
+.stack .xr{font-size:21u;padding:6u 0}
+.stack .xs{font-size:21u;margin-top:8u;padding-top:10u}
+.xm{background:var(--wash);border-radius:28u;padding:30u 34u 32u}
+.xk{font-size:15u;letter-spacing:.16em;text-transform:uppercase;font-weight:700;color:var(--pink)}
+.xo{font-family:var(--serif);font-size:38u;line-height:1.1;margin:8u 0 16u;color:var(--navy)}
+.xr{display:flex;justify-content:space-between;align-items:baseline;gap:20u;font-size:24u;padding:10u 0;border-top:1u solid rgba(46,15,79,.14)}
+.xr b{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.xs{font-size:23u;line-height:1.35;font-weight:600;color:var(--navy);margin-top:14u;padding-top:14u;border-top:2u solid var(--navy)}
 .cover .in,.up .in,.end .in{padding-top:120u}
 .glow{position:absolute;inset:0;width:100%;height:100%}
 .cover .in{justify-content:flex-end;padding-bottom:150u}
@@ -895,6 +917,13 @@ h2{font-family:var(--serif);font-weight:400;font-size:52u;line-height:1.05;lette
 .slidecard{display:grid;grid-template-columns:1.4fr 1fr;gap:36u;align-items:center}
 .tk{list-style:none;display:flex;flex-direction:column;gap:14u}
 .tk li{font-size:19u;line-height:1.42;padding-left:16u;border-left:3u solid var(--blue)}
+.aside{display:flex;flex-direction:column;gap:20u}
+.xm{background:var(--wash);border-radius:18u;padding:20u 22u}
+.xk{font-size:12u;letter-spacing:.16em;text-transform:uppercase;font-weight:700;color:var(--pink)}
+.xo{font-family:var(--serif);font-size:24u;line-height:1.1;margin:6u 0 10u;color:var(--navy)}
+.xr{display:flex;justify-content:space-between;gap:14u;font-size:16u;padding:7u 0;border-top:1u solid rgba(46,15,79,.14)}
+.xr b{white-space:nowrap}
+.xs{font-size:16u;line-height:1.4;font-weight:600;color:var(--navy);margin-top:8u;padding-top:10u;border-top:2u solid var(--navy)}
 .src{font-size:13u;color:var(--ink-3);margin-top:18u}
 .told{display:grid;grid-template-columns:repeat(var(--n),1fr);gap:16u}
 .tcard{background:var(--card);border-radius:22u;padding:24u 26u;box-shadow:0 1u 0 var(--line),0 18u 44u -26u rgba(46,15,79,.2)}
@@ -975,9 +1004,22 @@ def _upside(deck: dict) -> str:
     return f'<div style="width:100%"><div class="ups" style="--n:{len(up["items"])}">{items}</div>{note}</div>'
 
 
+def _example(s: dict) -> str:
+    """One real case, worked through: the finding happening once."""
+    ex = s.get("example")
+    if not isinstance(ex, dict) or not ex.get("rows"):
+        return ""
+    rows = "".join(f'<div class="xr"><span>{_e(a)}</span><b>{_e(b)}</b></div>'
+                   for a, b in ex["rows"])
+    return (f'<div class="xm"><div class="xk">One real case</div><div class="xo">{_e(ex["of"])}'
+            f'</div>{rows}<div class="xs">{_e(ex["so"])}</div></div>')
+
+
 def _takeaways(s: dict) -> str:
-    return '<ul class="tk">' + "".join(f"<li>{_e(t)}</li>" for t in s.get("takeaways") or []) \
+    tk = '<ul class="tk">' + "".join(f"<li>{_e(t)}</li>" for t in s.get("takeaways") or []) \
         + "</ul>"
+    ex = _example(s)
+    return f'<div class="aside">{tk}{ex}</div>' if ex else tk
 
 
 def _wide(ex: dict) -> bool:
@@ -1092,7 +1134,7 @@ def deck_presentation(report: dict, reviewed: bool = False) -> str:
         slides.append((CHAPTER_TITLES[ch], s["title"],
                        f'<div class="card">{chart(s["exhibit"])}</div>{_takeaways(s)}',
                        s["sub"], "m" if len(s["title"]) > 40 else "", s["source"], "",
-                       "stack" if wide else "side"))
+                       ("stack" if wide else "side") + (" has-x" if s.get("example") else "")))
     asks = deck.get("asks") or []
     steps = "".join(
         f'<div class="step">{"<div class=line></div>" if i < len(deck["plan"]) else ""}'

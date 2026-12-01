@@ -22,8 +22,11 @@ An audit loses the account five ways. Learn them before you write:
 3. **It reads like a machine.** Empty boxes, ids, three totals for one number,
    a title copied from a data source label, crew words like "floor" or "grain".
 4. **It is hard work to read.** He had to read every slide twice to know what
-   was going on, so he stopped trusting that he understood it. Two slides made
-   the same point; one number was 15.5% here and 11% there.
+   was going on, so he stopped trusting that he understood it. The dense
+   findings were told in words alone: "your latest ad dollars pay back at
+   50.8%". Two slides made the same point; one number was 15.5% here and 11%
+   there. Short is not the cure. **Showing is**: when a finding is complex,
+   one real case from his account is worth more than any sentence.
 5. **It never says what he gets.** Cuts, tests and caveats, and no slide that
    says what acting on it is worth.
 
@@ -139,6 +142,24 @@ Every slide is one template:
 - **takeaways**: 1-3 lines of 110 chars, each one thought ending in what it
   means for the business. Never the title again. The proof and the caveats
   live in the full report: a slide is read in ten seconds.
+- **example**: one real case from this account, worked through. Owed on
+  every `insight` slide, welcome on any slide whose point is not obvious from
+  the chart:
+  ```json
+  "example": {"of": "washable rug 8x10",
+              "rows": [["Shoppers who bought, a month", "9,400"],
+                       ["Times in 100 you were shown", "2"],
+                       ["Times in 100 you got the order", "6"]],
+              "so": "Shown as often as you sell, that is 400 more orders a month."}
+  ```
+  `of` names the product, search or campaign as he knows it. `rows` are two
+  to four steps a person could follow with a finger: what was clicked, what
+  was bought; what was spent, what came back. `so` is what the case shows.
+  Pick the case a row of the claim's proof table already holds (the gate
+  checks its money and percents against the slide's claims), and pick a
+  typical one, not the most extreme. A hero-product slide shows one ad and
+  what its shoppers bought. A waste slide shows one term: its clicks, its
+  days, its orders. A "next dollar" slide shows $100 added and what it sold.
 - **source**: the Amazon report and period, in the client's words. Never a
   receipt, a file name or a claim id.
 

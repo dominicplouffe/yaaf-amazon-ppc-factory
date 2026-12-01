@@ -141,6 +141,9 @@ checked at the gate (`contract.py`) and taught in `skills/ppc-story.md`:
   words in a number tile, and a chart that does not name its unit.
 - **Read in five minutes.** Ten-word titles, one to three takeaways, tables
   of six rows; long lists stay in the workbook.
+- **Shown, not only told.** Every insight slide carries `example`: one real
+  case from the account, worked step by step, its figures checked against
+  the slide's claims.
 - **What he advertises against what they buy.** The kit reads same-SKU sales
   to find the products whose ads sell their siblings (`hero_products`), the
   top of search against the period before (`top_of_search`), and his share

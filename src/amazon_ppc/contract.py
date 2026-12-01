@@ -1591,6 +1591,7 @@ def _check_deck(deck, report: dict, claims: dict) -> list[str]:
         for ref in ids:
             if ref not in claims:
                 out.append(f"{w} names claim {ref!r}, which is not in claims")
+        out += _check_example(s, w, claims)
         if slot == "cleanup" and s.get("tier") != "hygiene":
             out.append(f"{w} is the cleanup slide: its tier is hygiene")
         if s.get("tier") == "hygiene" and slot != "cleanup":
@@ -1726,6 +1727,38 @@ def _check_deck(deck, report: dict, claims: dict) -> list[str]:
             or not _line(a.get("why"), 90) for a in asks):
         out.append("deck.asks holds up to 3 {question (≤70), why (≤90)}: decisions only the "
                    "owner can make")
+    return out
+
+
+def _check_example(s: dict, w: str, claims: dict) -> list[str]:
+    """One real case from the account, worked through: what makes a complex
+    finding plain. Owed by every insight slide; welcome on any other."""
+    ex = s.get("example")
+    if ex is None:
+        if s.get("tier") == "insight":
+            return [f"{w}.example is required on an insight slide: one real case from this "
+                    "account that shows the finding at work: {of (≤60: the product, search "
+                    "or campaign, by the name he knows it), rows: 2-4 of [what, value], so "
+                    "(≤110: what the case shows)}. A finding he has to decode is not yet "
+                    "explained; show him it happening once"]
+        return []
+    rows = ex.get("rows") if isinstance(ex, dict) else None
+    if not isinstance(ex, dict) or not _line(ex.get("of"), 60) or not _line(ex.get("so"), 110) \
+            or not isinstance(rows, list) or not 2 <= len(rows) <= 4 or any(
+                not (isinstance(r, list) and len(r) == 2 and _line(r[0], 32)
+                     and _line(r[1], 18)) for r in rows):
+        return [f"{w}.example is {{of (≤60), rows: 2-4 of [what (≤32), value (≤18)], so "
+                "(≤110)}: one real case, step by step, and what it shows"]
+    numbers = [n for c in _ids(s.get("claims")) if c in claims
+               for n in _claim_numbers(claims[c])]
+    out = []
+    for label, value in rows:
+        for v, written in _figures(value, marked=True):
+            if numbers and not _agrees(v, numbers, written.endswith("%")):
+                out.append(f"{w}.example shows {written} for \"{label}\", and none of the "
+                           "slide's claims holds that number: an example is a real case from "
+                           "the data, so put its row in the claim's rows (the proof table), "
+                           "or use one that is there")
     return out
 
 
