@@ -44,6 +44,15 @@ def _ctx(**receipts):
     return replace(CONNECTED, _receipt=lookup)
 
 
+def drop_worry(report):
+    """Take the answer to the owner's worry out. His answer is still on file,
+    so it is still recorded: as a note, binding nothing."""
+    del report["answer"]["worry"]
+    report["directives"].append({"owner": 1, "kind": "note",
+                                 "says": "Whether the main campaigns waste money."})
+    return report
+
+
 def publish(report, ctx=None):
     return plugin.check_report(ctx or CONNECTED,
                                Upload(C.REPORT, json.dumps(report).encode(), "s1", "r1"))
@@ -176,7 +185,7 @@ def test_every_tactic_the_data_can_reach_needs_a_verdict():
     assert "- Bid by time of day: The account has no hourly data. We asked: Asked the " \
            "source for hourly performance for all 60 days: no rows came back." in page
     assert "Bid by time of day" not in page[page.index("**Does not apply here:**"):
-                                            page.index("**Could not check:**")]
+                                            page.index("**Next to check:**")]
 
 
 def test_working_is_refused_without_a_tested_claim_on_the_accounts_data():
@@ -261,6 +270,7 @@ def test_the_fit_with_the_owners_goal_needs_the_owners_own_answer():
     report = copy.deepcopy(GOOD)
     report["owner_inputs"] = []  # the owner answered nothing: no goal, no worry
     del report["answer"]["worry"]
+    report["directives"], report["deck"]["told"] = [], []
     _refused(report, "goal_owner is required", "fit is unknown")
     report["playbook"]["strategy"].update(fit="unknown", goal_owner=None)
     assert isinstance(publish(report), Accept)
@@ -331,7 +341,7 @@ def test_the_pages_say_how_the_account_is_run_most_money_first():
     assert "The account is not built for that." in page
     missing = page[page.index("### Missing"):page.index("### Out of place")]
     assert missing.index("Move budget to campaigns") < missing.index("Harvest converting")
-    assert "Could not check" in page and "Does not apply here" in page
+    assert "Next to check" in page and "Does not apply here" in page
     # A report accepted before the playbook existed still renders.
     old = {k: v for k, v in json.loads(accepted.data).items() if k != "playbook"}
     subject = ArtifactBody(ArtifactMeta(C.REPORT, 1, "a" * 64, 10, "s1", "r1"),
@@ -386,7 +396,7 @@ def test_the_owners_worry_is_answered_from_the_data_or_not_at_all():
     report["answer"]["worry"].update(
         answered=False, claims=[], response="The connected data has no stock history")
     page = _page(publish(report))
-    assert "**What we could not tell:** The connected data has no stock history." in page
+    assert "**What would tell us:** The connected data has no stock history." in page
     report["answer"]["worry"]["claims"] = ["C6"]
     _refused(report, "answered: false")
     for change in ({"claims": []}, {"claims": ["C99"]}, {"owner": 7}, {"response": ""}):
@@ -397,7 +407,7 @@ def test_the_owners_worry_is_answered_from_the_data_or_not_at_all():
     report["answer"]["worry"] = "it is fine"
     _refused(report, "answer.worry")
     # An owner who named no worry is not owed one.
-    del report["answer"]["worry"]
+    drop_worry(report)
     accepted = publish(report)
     assert isinstance(accepted, Accept)
     subject = ArtifactBody(ArtifactMeta(C.REPORT, 1, "a" * 64, 10, "s1", "r1"),
@@ -412,8 +422,7 @@ def test_the_claims_behind_a_working_verdict_and_the_worry_are_re_derived():
     owner works, or its answer to what worries them."""
     verdict = publish(GOOD)
     assert {"C6", "C8"} <= set(verdict.load_bearing)  # C6: working and the worry; C8: the worry
-    quiet = copy.deepcopy(GOOD)
-    del quiet["answer"]["worry"]
+    quiet = drop_worry(copy.deepcopy(GOOD))
     _tactic(quiet, "t.cut_bleeders").update(verdict="unproven")
     assert not {"C6", "C8"} & set(publish(quiet).load_bearing)
 

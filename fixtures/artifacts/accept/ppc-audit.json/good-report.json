@@ -123,7 +123,7 @@
     }
    ],
    "test": {
-    "method": "repeat-rate model, per ASIN, \u00b130% sensitivity",
+    "method": "repeat-rate model, per ASIN, ±30% sensitivity",
     "result": "ceiling 70-110%"
    },
    "falsifier": "repeat rate under 20% on the next quarter's cohort",
@@ -263,159 +263,6 @@
    ]
   }
  ],
- "story": {
-  "headline": "Your ads pay. They could find more buyers.",
-  "accent": "more buyers",
-  "lede": "You spend $61k a month at 27% ACoS. Two of your best campaigns stop by 2 pm.",
-  "numbers": [
-   {
-    "label": "Ad spend a month",
-    "now": "$61k",
-    "claims": [
-     "C1"
-    ]
-   },
-   {
-    "label": "ACoS",
-    "now": "27%",
-    "claims": [
-     "C1"
-    ]
-   },
-   {
-    "label": "TACoS",
-    "now": "9%",
-    "claims": [
-     "C1"
-    ]
-   },
-   {
-    "label": "Wasted clicks",
-    "now": "0.7%",
-    "change": "of spend",
-    "better": true,
-    "claims": [
-     "C6"
-    ]
-   }
-  ],
-  "points": [
-   {
-    "title": "Your best campaigns stop at 2 pm.",
-    "sub": "Two campaigns at 16% ACoS run out of budget. One at 41% runs all day.",
-    "chart": {
-     "kind": "bars",
-     "title": "ACoS by campaign",
-     "rows": [
-      {
-       "label": "Out of budget",
-       "note": "2 campaigns",
-       "value": 16,
-       "shown": "16%",
-       "tone": "good"
-      },
-      {
-       "label": "Runs all day",
-       "note": "1 campaign",
-       "value": 41,
-       "shown": "41%",
-       "tone": "bad"
-      }
-     ]
-    },
-    "big": "$900",
-    "big_text": "a month of sales they miss.",
-    "claims": [
-     "C8"
-    ]
-   }
-  ],
-  "leaks": [
-   {
-    "name": "Broad match",
-    "big": "4",
-    "unit": "terms",
-    "icon": "target",
-    "text": "Four search terms sell at 12% ACoS but have no exact keyword.",
-    "cost": "About $400 a month",
-    "claims": [
-     "C7"
-    ]
-   },
-   {
-    "name": "Top of search",
-    "big": "+50%",
-    "unit": "bid",
-    "icon": "tag",
-    "text": "You pay more for top of search. It sells no better.",
-    "claims": [
-     "C9"
-    ]
-   }
-  ],
-  "worry": {
-   "answer": "No. Waste is small.",
-   "why": "Only 0.7% of spend goes to clicks that never sell. The loss is the sales your best campaigns miss.",
-   "claims": [
-    "C6",
-    "C8"
-   ]
-  },
-  "keep": [
-   {
-    "big": "14%",
-    "text": "Exact-match campaigns convert this well.",
-    "icon": "star",
-    "claims": [
-     "C4"
-    ]
-   },
-   {
-    "big": "0.7%",
-    "text": "Waste where you prune keywords.",
-    "icon": "cut",
-    "claims": [
-     "C6"
-    ]
-   }
-  ],
-  "plan": [
-   {
-    "when": "Week 1",
-    "title": "Fund the winners",
-    "text": "Raise the budget on the line that runs out.",
-    "items": [
-     "$150 to $210 a day"
-    ]
-   },
-   {
-    "when": "Week 2",
-    "title": "Harvest",
-    "text": "Give the four broad terms their own exact keywords."
-   },
-   {
-    "when": "Week 4",
-    "title": "Read, then grow",
-    "text": "Keep what the check-in says works."
-   }
-  ],
-  "callouts": [
-   {
-    "big": "$1,800",
-    "text": "more a month fits. New buyers come back to reorder.",
-    "tone": "good",
-    "claims": [
-     "C3"
-    ]
-   }
-  ],
-  "asks": [
-   {
-    "question": "What does a product cost you?",
-    "why": "It sets your real break-even."
-   }
-  ]
- },
  "moves": [
   {
    "id": "M1",
@@ -703,6 +550,422 @@
     "id": "t.auto_catchall",
     "verdict": "not_applicable",
     "why": "Every search term that sold came through a keyword or target the account already holds"
+   }
+  ]
+ },
+ "profile": {
+  "purchase_cycle": {
+   "value": "replenishment",
+   "claims": [
+    "C3"
+   ]
+  },
+  "consideration": {
+   "value": "impulse",
+   "claims": [
+    "C2"
+   ]
+  },
+  "catalogue": {
+   "value": "focused",
+   "claims": [
+    "C1"
+   ]
+  },
+  "fulfilment": {
+   "value": "fba",
+   "claims": [
+    "C1"
+   ]
+  },
+  "lifecycle": {
+   "value": [
+    "growth"
+   ],
+   "claims": [
+    "C1"
+   ]
+  },
+  "seasonality": {
+   "value": "none",
+   "claims": [
+    "C5"
+   ]
+  }
+ },
+ "directives": [
+  {
+   "owner": 0,
+   "kind": "goal",
+   "goal": "growth",
+   "says": "Every move is ranked by the new customers it can win, at break-even on the first order."
+  }
+ ],
+ "deck": {
+  "title": "Acme",
+  "headline": "Your ads pay. They could find more buyers.",
+  "accent": "more buyers",
+  "lede": "You spend $61k a month at 27% ACoS. Two of your best campaigns stop by 2 pm.",
+  "told": [
+   {
+    "owner": 0,
+    "says": "Growth in new customers, at break-even on the first order.",
+    "we": "We ranked every change by the new buyers it can win."
+   },
+   {
+    "owner": 1,
+    "says": "Is the money on our main campaigns wasted?",
+    "we": "We checked every search term. Waste is small."
+   }
+  ],
+  "read": [
+   "S7",
+   "S8"
+  ],
+  "slides": [
+   {
+    "id": "S1",
+    "slot": "customer_economics",
+    "angle": "repeat",
+    "tier": "context",
+    "title": "Buyers come back, so a first sale can cost more",
+    "sub": "What one order earns, and how often buyers return. Last 60 days.",
+    "exhibit": {
+     "kind": "kpis",
+     "title": "One buyer",
+     "items": [
+      {
+       "label": "Earned per order",
+       "now": "$20"
+      },
+      {
+       "label": "Buyers who reorder",
+       "now": "41%"
+      }
+     ]
+    },
+    "takeaways": [
+     "Four in ten buyers order again.",
+     "So a new buyer is worth more than one sale."
+    ],
+    "claims": [
+     "C2",
+     "C3"
+    ],
+    "source": "Amazon fees and repeat purchase report, Sep 1 to Oct 30"
+   },
+   {
+    "id": "S2",
+    "slot": "paid_vs_organic",
+    "tier": "context",
+    "title": "Ads cost 9 cents of each sales dollar",
+    "sub": "Ad spend against all sales. Last 60 days.",
+    "exhibit": {
+     "kind": "kpis",
+     "title": "Ads and sales",
+     "items": [
+      {
+       "label": "Ad spend a month",
+       "now": "$61k"
+      },
+      {
+       "label": "ACoS",
+       "now": "27%"
+      },
+      {
+       "label": "TACoS",
+       "now": "9%"
+      }
+     ]
+    },
+    "takeaways": [
+     "Most sales come without an ad.",
+     "There is room to spend more."
+    ],
+    "claims": [
+     "C1"
+    ],
+    "source": "Amazon Ads and sales reports, Sep 1 to Oct 30"
+   },
+   {
+    "id": "S3",
+    "slot": "targeting",
+    "tier": "diagnostic",
+    "title": "Exact keywords sell best",
+    "sub": "Share of clicks that become orders, by match type. Last 60 days.",
+    "exhibit": {
+     "kind": "table",
+     "title": "Conversion by match",
+     "columns": [
+      "Match",
+      "Clicks",
+      "Converts"
+     ],
+     "rows": [
+      [
+       "Exact generic",
+       "3,100",
+       "14%"
+      ]
+     ]
+    },
+    "takeaways": [
+     "Exact keywords turn 14% of clicks into orders.",
+     "Leave them as they are."
+    ],
+    "claims": [
+     "C4"
+    ],
+    "source": "Amazon Ads keyword report, Sep 1 to Oct 30"
+   },
+   {
+    "id": "S5",
+    "slot": "spend_buckets",
+    "tier": "diagnostic",
+    "title": "Almost all of your spend finds buyers",
+    "sub": "Spend on search terms with and without an order. Last 60 days.",
+    "exhibit": {
+     "kind": "split",
+     "title": "Where spend went",
+     "rows": [
+      {
+       "label": "Terms that sell",
+       "value": 99.3,
+       "shown": "99.3%",
+       "tone": "good"
+      },
+      {
+       "label": "Terms that never sell",
+       "value": 0.7,
+       "shown": "0.7%",
+       "tone": "bad"
+      }
+     ]
+    },
+    "takeaways": [
+     "Only 0.7% of spend buys clicks that never sell.",
+     "Pruning keywords works here."
+    ],
+    "claims": [
+     "C6"
+    ],
+    "source": "Amazon Ads search term report, Sep 1 to Oct 30"
+   },
+   {
+    "id": "S6",
+    "slot": "cleanup",
+    "tier": "hygiene",
+    "title": "One small fix to make this week",
+    "sub": "The obvious change, and what it is worth.",
+    "exhibit": {
+     "kind": "table",
+     "title": "Quick fix",
+     "columns": [
+      "Fix",
+      "A month"
+     ],
+     "rows": [
+      [
+       "Give 4 broad terms exact keywords",
+       "$400"
+      ]
+     ]
+    },
+    "takeaways": [
+     "Four terms sell at 12% ACoS on broad match.",
+     "Their own keywords keep them."
+    ],
+    "claims": [
+     "C7"
+    ],
+    "source": "Amazon Ads search term report, Sep 1 to Oct 30"
+   },
+   {
+    "id": "S7",
+    "slot": "finding",
+    "tier": "insight",
+    "title": "Your best campaigns stop at 2 pm",
+    "sub": "ACoS of the campaigns that run out of budget and the one that does not.",
+    "exhibit": {
+     "kind": "bars",
+     "title": "ACoS by campaign",
+     "rows": [
+      {
+       "label": "Out of budget",
+       "note": "2 campaigns",
+       "value": 16,
+       "shown": "16%",
+       "tone": "good"
+      },
+      {
+       "label": "Runs all day",
+       "note": "1 campaign",
+       "value": 41,
+       "shown": "41%",
+       "tone": "bad"
+      }
+     ]
+    },
+    "takeaways": [
+     "Two cheap campaigns go dark each afternoon.",
+     "They miss about $900 of sales a month."
+    ],
+    "claims": [
+     "C8"
+    ],
+    "source": "Amazon Ads campaign report by hour, Sep 1 to Oct 30"
+   },
+   {
+    "id": "S8",
+    "slot": "finding",
+    "tier": "insight",
+    "title": "A new buyer can cost more than you pay now",
+    "sub": "ACoS on new buyers today, and what a buyer who returns pays back.",
+    "exhibit": {
+     "kind": "scale",
+     "title": "New buyers",
+     "rows": [
+      {
+       "label": "Today",
+       "value": 31,
+       "shown": "31%",
+       "tone": "base"
+      }
+     ],
+     "line": {
+      "label": "Pays back",
+      "value": 90
+     }
+    },
+    "takeaways": [
+     "You spend 31% to win a buyer.",
+     "Buyers who return pay back up to 90%."
+    ],
+    "claims": [
+     "C3"
+    ],
+    "source": "Amazon repeat purchase report, Sep 1 to Oct 30"
+   },
+   {
+    "id": "S9",
+    "slot": "finding",
+    "tier": "insight",
+    "title": "You pay extra for top of search and get nothing",
+    "sub": "ACoS at top of search and in other spots. Last 60 days.",
+    "exhibit": {
+     "kind": "bars",
+     "title": "ACoS by spot",
+     "rows": [
+      {
+       "label": "Top of search",
+       "value": 22,
+       "shown": "22%",
+       "tone": "bad"
+      },
+      {
+       "label": "Other spots",
+       "value": 22,
+       "shown": "22%",
+       "tone": "base"
+      }
+     ]
+    },
+    "takeaways": [
+     "The 50% bid boost buys no better sales.",
+     "Drop it and keep the money."
+    ],
+    "claims": [
+     "C9"
+    ],
+    "source": "Amazon Ads placement report, Sep 1 to Oct 30"
+   },
+   {
+    "id": "S10",
+    "slot": "growth_plan",
+    "tier": "context",
+    "title": "About $1,800 more a month fits",
+    "sub": "What more money buys, tested on your own history.",
+    "exhibit": {
+     "kind": "kpis",
+     "title": "More a month",
+     "items": [
+      {
+       "label": "Fits now",
+       "now": "$1.8k"
+      },
+      {
+       "label": "New buyer pays",
+       "now": "90%"
+      }
+     ]
+    },
+    "takeaways": [
+     "Extra money goes to new buyers first.",
+     "Buyers come back to reorder."
+    ],
+    "claims": [
+     "C3",
+     "C5"
+    ],
+    "source": "Amazon Ads campaign report, 120 days"
+   }
+  ],
+  "plan": [
+   {
+    "when": "Week 1",
+    "title": "Fund the winners",
+    "text": "Raise the budget on the line that runs out.",
+    "items": [
+     "$150 to $210 a day"
+    ]
+   },
+   {
+    "when": "Week 2",
+    "title": "Harvest",
+    "text": "Give the four broad terms their own exact keywords."
+   },
+   {
+    "when": "Week 4",
+    "title": "Read, then grow",
+    "text": "Keep what the check-in says works."
+   }
+  ],
+  "asks": [
+   {
+    "question": "What does a product cost you?",
+    "why": "It sets your real break-even."
+   }
+  ],
+  "gaps": [
+   {
+    "slot": "revenue_trend",
+    "handled": "left_out",
+    "note": "Only 60 days of sales were pulled; the story starts from what a buyer is worth."
+   },
+   {
+    "slot": "category_mix",
+    "handled": "folded",
+    "note": "One category; its numbers sit on the buyer slide."
+   },
+   {
+    "slot": "top_products",
+    "handled": "left_out",
+    "note": "Three products sell almost all; nothing to rank."
+   },
+   {
+    "slot": "ad_types",
+    "handled": "left_out",
+    "note": "Sponsored Products only; nothing to split."
+   },
+   {
+    "slot": "search_segments",
+    "handled": "folded",
+    "note": "Folded into where spend went."
+   },
+   {
+    "slot": "search_share",
+    "handled": "recommended",
+    "note": "No search query data connected; the ask covers it."
    }
   ]
  }

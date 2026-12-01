@@ -5,6 +5,21 @@ description: Load when you need to understand what the account sells and to deri
 
 # What this business should spend to grow
 
+**The owner's word comes first.** If he gave an ACoS or TACoS target, it is
+the yardstick: every band carries his range and `owner` (the index of his
+answer), and the page reads "Your target, beside today". If he asked you not to
+discuss cost, do not derive a break-even, do not ask for cost, and do not print
+cost, margin, break-even or what a sale "can afford" anywhere (an `avoid`
+directive; the gate scans every page). What follows is for when he has not
+told you.
+
+**Know the purchase cycle before you reach for lifetime value.** Sections 3
+and 4 below are built for replenishment businesses. For a durable, one-time
+purchase (rugs, furniture, appliances), there is no repeat to pay back a loss:
+every sale must pay for itself, so the yardstick is the first sale, and the
+audit's insights lie in conversion and price against the market, size and
+variant mix, collection families and content, not in retention.
+
 A benchmark is not a target. Published "good ACoS" ranges for the same
 category disagree by a factor of four (supplements are quoted anywhere from
 12-22% to 35-50%), because the right number depends on three things about
