@@ -1,105 +1,177 @@
 ---
 name: ppc-story
-description: Load when writing the audit - how to turn claims into a story a busy brand manager reads in five minutes and believes - front-loaded takeaways, one takeaway per chapter, plain English with the number beside the claim, leave-alone and not-covered sections, and the report contract.
+description: Load when writing the audit and its deck - how to turn claims into a story the owner believes - the owner's answers as binding directives read back first, the seller profile that picks the slides, the three-chapter deck spine, insight vs hygiene, what to do when data is missing, plain English, and the report contract.
 ---
 
 # Writing the audit
 
-The reader is a busy brand manager. He has his dashboards. After five minutes
-he should think: *I could not have got this any other way.* That happens when
-the audit tells him something true about his business he did not know, proves
-it, and tells him exactly what to do about it.
+The reader is the owner, or the brand manager he hired. He has dashboards.
+After five minutes he should think: *I could not have got this any other way.*
+That happens when the audit shows it listened to him, shows it saw the obvious,
+and then tells him something true about his business he did not know, proves
+it, and says exactly what to do.
 
-## Shape
+An audit loses the account three ways. Learn them before you write:
 
-1. **The answer first.** Three things worth the most money a month, the one
-   thing to leave alone, and the scale answer in one line ("about $25k more a
-   month fits at today's ACoS; here is where").
-   If the owner told you what worries them most, answer it here too, in
-   `answer.worry`: what the data says about that one thing, in a sentence or
-   two, even when the answer is "that part is fine", with the claims that show
-   it from the account's data. If the connected data cannot tell, say so
-   plainly with `"answered": false` and no claims. It sits under the top
-   three; it never replaces them.
-2. **Your business, as the data shows it.** The portrait, and what good looks
-   like for *this* business: the ACoS / TACoS band it can afford by job, beside
-   today. This is often the most valuable page.
-3. **How the account is run** (`ppc-playbook`): the strategy its tactics add
-   up to, beside what the owner wants, then what is working, not working,
-   missing and out of place, the most money first. The platform lays this
-   section out from `playbook`; your words are each tactic's `why`.
-4. **Chapters**, each one claim-led and in money order. Each chapter has one
-   takeaway sentence a manager could repeat to his boss, and the claims that
-   prove it.
-5. **The plan per tier**: moves, rollout, check-ins, stop rules.
-6. **Leave alone**: what is working, what was checked, why not to touch it.
-7. **Not covered** and **assumptions**: what the data could not answer and what
-   would; what was assumed and what the owner told us.
+1. **It argues with the owner.** He said "don't talk about cost", "lamps are a
+   launch, they run high", "I hold 26 weeks of stock". The audit derived a
+   cost band anyway, led with the lamps, and read Amazon's stock data for a
+   seller who ships from his own warehouse.
+2. **It tells him what he knows.** "Your ads are fine, the launch is
+   expensive, some stock is thin." He knew. Anyone would have found it.
+3. **It reads like a machine.** Empty boxes, ids, three totals for one number,
+   a title copied from a data source label, crew words like "floor" or "grain".
 
-## Sentences
+The gate refuses each of these. This skill is how you avoid them.
 
-- The thing that happens in his account, in his words: "two campaigns that beat
-  your ACoS switch off every afternoon" — never a category name like "budget
-  optimisation".
-- The number beside every claim, with its count and window: "41 search terms,
-  1,280 clicks, no orders in 60 days at your 11% conversion rate — chance of
-  that by luck is under 1 in 1,000".
-- Confidence in words: "very likely", "likely", "worth testing".
-- Look forward. Not who set it up badly or how long it has run.
-- Small is small. Never dress up a $40 saving.
-- Never state a trend or number the data does not show.
-- Insight beats volume. Five claims that change what he does beat thirty that
-  restate his dashboard.
+## 1. What the owner told us binds the audit (`directives`)
 
-## What makes it worth $60k
+Every answer in `owner_inputs` becomes at least one directive: what it
+requires and what it forbids. Read them back to the owner before any analysis
+("here is how I will apply your answers"), and let him correct you. Then the
+gate checks every page against them.
 
-- It knew what his business is and derived what good looks like for it.
-- It found money he could not see (share gaps, under-invested acquisition,
-  spend defending sales he already owns, a stockout coming).
-- It proved each claim and said how sure it is.
-- It told him what *not* to do.
-- It gave a plan he can execute on Monday, with a way to know in two weeks if
-  it works.
+| kind | When | Carries | What the gate holds |
+|---|---|---|---|
+| `target` | He gives an ACoS or TACoS goal | `metric`, `range` [low, high] | Every economics band (bar a launch) is his range, with `owner`; every ACoS scale chart's line sits in it (a scale that measures something else names it in `metric`; the launch slide's is exempt). His target is the yardstick, not one you derive |
+| `avoid` | He does not want a topic discussed | `topic`: `product_cost`, or `words` + `terms` | No page says those words: cost, margin, break-even, contribution, afford... Not in a claim, a move, a slide or a question to him |
+| `launch` | He says a line is new and runs high on purpose | `terms`: the words naming it ("lamp") | The line never names the headline, the lede, the answer, a top claim, the cleanup or a finding slide. It gets a `launch_progress` slide, judged on rank and sales, not ACoS |
+| `fact` | He states something the data cannot see, or sees wrongly | `area` (inventory, ...) | A finding in that area rests on his answer, never on data against it |
+| `goal` | Growth, profit, rank, a sale of the business | `goal` | The playbook's `fit` and the plan's ranking |
+| `note` | An answer that binds nothing | | Shown back, nothing more |
 
-The report contract (the JSON the platform accepts) is in your brief. The
-platform renders the readable report, workbook and change sheet from it; the
-words on them are yours.
+If the data seriously contradicts a directive, do not argue. Put it once,
+neutrally, in `asks`. Never as a finding, a side-by-side, or a rebuttal.
 
-## The one page and the presentation (`story`)
+Every directive that binds is shown on the second slide (`deck.told`): his
+words, shortened (`says`), and what the audit did with them (`we`): six at
+most, more only when he gave more than six answers.
 
-The platform also renders `ppc-story.html` (one page, read in a minute) and
-`ppc-presentation.html` (one idea a slide; it prints one slide a page, so the
-owner can save it as a PDF) from the report's `story`. Write it last, from the
-claims you already proved. Write it as the owner of an agency talks to a busy
-brand manager: say more with fewer words, and let a chart carry what a
-sentence cannot.
+## 2. Fit the deck to the seller (`profile`)
 
-- **Grade 10 or under.** The gate measures it and refuses more. Short
-  sentences (20 words at most), short common words. "The extra money did not
-  pay", not "marginal returns deteriorated".
-- **No new facts.** Every part that shows a number names the claims it comes
-  from (`claims`), and says nothing they do not. The reviewer checks it (R10).
-- **Round for the eye.** "$61k", "27%", "+50%": the proof keeps the exact
-  figure.
+A vitamin brand with 64% repeat sales and a rug seller whose customers buy once
+need different decks. Build the profile at intake and confirm it with the
+owner in the read-back. Each dimension rests on claims or on his answer.
 
-| Part | What it holds | Limits |
+| Dimension | Values | What it changes |
 |---|---|---|
-| `headline` | The answer in one line. `accent`: the word or two to colour | 9 words, 60 chars |
-| `lede` | The two sentences under it | 160 chars |
-| `numbers` | 2-4 key numbers: `label`, `now`, `was`, `change`, `better` (true, false or null), `claims` | label 18, now 10 |
-| `points` | 1-4 things that happened: `title`, `sub`, a `chart` (and `chart2`), `big` + `big_text`, `note`, `claims` | title 60, sub 160 |
-| `leaks` | Up to 3 fixes worth money: `name`, `big`, `unit`, `text`, `cost`, `icon`, `chart`, `claims` | text 130 |
-| `worry` | The answer to what worries the owner (`answer.worry`): `answer`, `why`, `chart`, `claims` | answer 40 |
-| `keep` | Up to 4 things to leave alone: `big`, `text`, `icon`, `claims` | text 70 |
-| `plan` | Exactly 3 steps: `when`, `title`, `text`, up to 3 `items` | title 24 |
-| `callouts` | Up to 2 boxed numbers: `big`, `text`, `tone` (good or warn), `claims` | text 110 |
-| `asks` | Up to 3 questions for the owner: `question`, `why` | question 70 |
+| `purchase_cycle` | replenishment, occasional, one_time | The customer slide (`angle`: repeat or single_sale), the funnel stages, the audiences. One-time: never Subscribe & Save, subscriptions, lifetime value or reorders |
+| `consideration` | impulse, considered | How much weight goes on conversion and price against the market, images, reviews |
+| `catalogue` | focused, broad, long_tail | A long tail needs a `catalogue_coverage` slide and product-family views |
+| `fulfilment` | fba, mfn, mixed | Amazon's inventory covers FBA stock only: for mfn, stock comes from the owner |
+| `lifecycle` | one or two of launch, growth, mature, declining | A launch needs a `launch_progress` slide |
+| `seasonality` | none, moderate, strong | Strong needs a `seasonality` slide; none forbids one |
 
-A chart is `{"kind", "title", "rows": [{"label", "value", "shown", "note",
-"tone"}]}`. `bars` compares 2-5 values on one scale. `split` shows the parts of
-one whole (2-3). `scale` places 1-4 percents against a `line` (`{label,
-value}`, the break-even): the zone under it pays, the zone over it does not.
-`value` sets the length; `shown` is what is printed ("+20%", "$78k"). `tone`
-is `bad`, `good`, `base`, `muted` or `dark`; red is for money lost, green for
-money made. Icons: lamp, swap, target, cut, flask, flag, box, down, up, coin,
-shield, tag, star, alert, clock, doc, check, question.
+Where insights hide depends on the profile:
+- **Replenishment:** retention decay, Subscribe & Save uptake, the cost of a
+  new customer against what they reorder.
+- **Durable, considered:** conversion and price against the market (Search
+  Query Performance), size and variant mix, collection families, images and
+  reviews, delivery promise for merchant-fulfilled products, returns.
+- **Any:** spend against revenue by category; how much of the hero terms'
+  sales are paid; campaigns whose delivery collapsed; placements that went to
+  zero; price or stock changes behind a drop; new-to-brand by ad type.
+
+## 3. The deck spine
+
+`deck` draws the presentation and the one page. It is a fixed spine of three
+chapters. You fill it; you do not design it.
+
+1. **Cover**: `title` (the business's name as the owner says it, never the data
+   source's account label), `headline` (9 words), `accent`, `lede` (160 chars).
+2. **What you told us**: `told`.
+3. **Our read**: `read` names the 2-3 insight slides that lead.
+4. **Business overview**: `revenue_trend`, `customer_economics` (with
+   `angle`), `category_mix`, `top_products`, `paid_vs_organic`; and when the
+   profile calls for them `launch_progress`, `seasonality`.
+5. **Current media coverage**: `ad_types`, `targeting`, `search_segments`,
+   `search_share`; and `funnel` (with `stages`), `placements_audiences`,
+   `catalogue_coverage` when they fit.
+6. **Opportunities**: `spend_buckets` (performing, exploring, wasted),
+   `cleanup` (one slide, the obvious fixes), `finding` (one insight a slide, at
+   least three), `growth_plan`.
+7. **The plan** (`plan`, 3 steps) and **what we need from you** (`asks`, up to 3).
+
+Every slide is one template:
+
+```json
+{"id": "S7", "slot": "finding", "tier": "insight",
+ "title": "Your best campaigns stop at 2 pm",
+ "sub": "ACoS of the campaigns that run out of budget. Last 60 days.",
+ "exhibit": {"kind": "bars", "title": "ACoS by campaign", "rows": [...]},
+ "takeaways": ["Two cheap campaigns go dark each afternoon.",
+               "They miss about $900 of sales a month."],
+ "claims": ["C8"], "source": "Amazon Ads campaign report by hour, Sep 1 to Oct 30"}
+```
+
+- **title**: the claim, 12 words at most. "Ad spend misaligned with category
+  revenue", never "Category analysis".
+- **sub**: what the exhibit is, and its period.
+- **exhibit**: one of `bars` (2-5 values), `split` (parts of one whole),
+  `scale` (percents against a `line`: his target when he gave one), `trend`
+  (4-36 `points` over time, oldest first, `unit` $ or %), `table` (2-6
+  `columns`, 1-8 `rows`, every cell filled, `highlight` a row), `kpis` (2-4
+  `items` of `label`, `now`, `was`, `change`, `better`).
+- **takeaways**: 2-4 lines, each ending in what it means for the business.
+  Never the title again.
+- **source**: the Amazon report and period, in the client's words. Never a
+  receipt, a file name or a claim id.
+
+## 4. The obvious proves we saw it; the insight is why they hire us (`tier`)
+
+| tier | Means | Where it may go |
+|---|---|---|
+| `hygiene` | Anyone sees it in the console in ten minutes, sorted by ACoS or spend | Only the one `cleanup` slide. Never in `read` |
+| `diagnostic` | Explains why a number moved | Chapter slides |
+| `insight` | Changes a decision, and needed this analysis to see | `finding` slides and `read` |
+| `context` | Background the owner needs | Chapter slides |
+
+A finding is an insight only if all three hold: a competent in-house PPC
+manager would not already know it; it changes what the owner does or spends;
+its evidence fits on one slide. The Opportunities chapter needs at least three.
+If the analysts cannot reach three, tell the chairman before drafting. Never
+fill the gap with hygiene.
+
+## 5. Missing data changes the story (`gaps`)
+
+No page ever says "not enough data", "n/a", "no data", an error code, or shows
+an empty chart or cell. When a core slide's data is missing or too thin, work
+down this list and record what you did in `deck.gaps` (`slot`, `handled`,
+`note`). The gaps are the crew's record; no page prints them.
+
+1. `substituted`: answer the same question from another sound source. The
+   slide stays; its `source` names what was used.
+2. `widened`: thin data, a longer window or product families instead of
+   products, until the pattern holds. The slide stays.
+3. `folded`: it becomes a takeaway on a neighbouring slide.
+4. `left_out`: rewrite the slides around it so nothing points to it.
+5. `recommended`: when it matters to the owner, it becomes an ask or a plan
+   step: "Turning on Brand Analytics lets us see your share of each search."
+
+Thin is not a finding: a pattern on too few clicks or orders is never a result.
+If it is promising, it is a test in the plan.
+
+## 6. Sentences
+
+- Grade 10 or under, 20 words a sentence at most, short common words. "The
+  extra money did not pay", not "marginal returns deteriorated".
+- His words. If he says ACoS, say ACoS.
+- The number beside the claim, rounded for the eye in the deck ("$61k",
+  "27%"); the claim keeps the exact figure. One fact, one number, everywhere.
+- Never on a client page: claim or move ids, receipts, file names, the data
+  source's account label, "basket number", "dead rows", "grain", "load-bearing",
+  "It's not X, it's Y".
+- Look forward. Not who set it up badly or how long it has run.
+- Small is small. Never dress up a $40 saving. Insight beats volume.
+
+## The full report
+
+The platform also renders `ppc-audit.md`, the workbook and the change sheet
+from the same report: the answer, the business portrait, the economics (his
+target when he gave one), the playbook, the chapters of claims, the tiers and
+the moves. The words on them are yours, and the owner's directives bind them
+too. The report contract is in your brief.
+
+A report may still carry the older `story` (headline, numbers, points, leaks,
+keep, plan, callouts, asks). It is checked if present, but the pages draw from
+`deck`. Do not write one.

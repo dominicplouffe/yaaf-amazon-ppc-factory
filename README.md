@@ -62,7 +62,7 @@ library has none of them (a role already in the library is left as it is). Conne
 | `ppc-audit.json` | The report: every claim with its evidence and receipts | The crew, gated by `check_artifact` |
 | `ppc-audit-review.json` | The review: verdict, rubric, re-derived numbers | A seat that did not publish the audit |
 | `ppc-audit.md`, `.xlsx`, `ppc-changes.csv` | The full report, the workbook and the change sheet | Rendered here and stored by the platform. Drafts until reviewed |
-| `ppc-story.html`, `ppc-presentation.html` | The story for the owner: one page read in a minute, and a presentation (one idea a slide; prints one slide a page, to PDF from any browser). Drawn only from the report's `story`, at a reading grade of 10 or under | Rendered here. No script, nothing fetched. Drafts until reviewed |
+| `ppc-story.html`, `ppc-presentation.html` | The story for the owner: one page, and a presentation (prints one slide a page, to PDF from any browser). Drawn only from the report's `deck`: what the owner told us, our read, then business overview, current media coverage and opportunities, one claim and one exhibit a slide, at a reading grade of 10 or under | Rendered here. No script, nothing fetched. Drafts until reviewed |
 | `ppc-changes.json`, `ppc-skills-readme.md`, `ppc-skill-*.md` | The skills that carry out the plan in Claude with an Amazon Ads connector: make each week's changes (reading the live value first), check them on their day, run the on-off test, and list the listing fixes | Rendered here from the moves. A draft's skills refuse to run |
 
 Each seat gets the playbook in `skills/`, plus the kit via
@@ -108,6 +108,30 @@ The repo follows the layout and names that `yaaf plugin new` writes:
 | `ui/view.json` | The project-home section |
 | `fixtures/` | What the conformance suite asks with: a recorded Qore account, a good report and careless ones, reviews |
 | `tests/` | This plugin's own attacks: one or more per gate |
+
+## What the owner reads
+
+The deck is where an audit wins or loses the account. Four rules hold it, each
+checked at the gate (`contract.py`) and taught in `skills/ppc-story.md`:
+
+- **The owner's answers bind the audit.** Every answer in `owner_inputs` is
+  recorded as a directive (`target`, `avoid`, `launch`, `fact`, `goal`, `note`)
+  and read back to him on the second slide. A topic he asked to leave alone
+  appears on no page; his ACoS target is the yardstick; a line he called a
+  launch is never the headline; a fact he gave is never argued with from data
+  that cannot see it.
+- **The deck fits the seller.** A `profile` (purchase cycle, consideration,
+  catalogue, fulfilment, lifecycle, seasonality) picks the slides: a one-time
+  purchase gets no repeat story, a merchant-fulfilled seller no stock read
+  from Amazon's FBA data.
+- **The findings he did not know lead.** Every slide carries a `tier`. The
+  obvious shares one cleanup slide; at least three insight slides lead.
+- **Missing data changes the story.** No page prints "not enough data", "n/a"
+  or an empty exhibit: a core slide is answered another way, widened, folded,
+  left out or turned into an ask, and `deck.gaps` records which.
+
+The review grades thirteen criteria; R12 (follows the owner) and R13 (tells
+him something new) read the deck as he would.
 
 ## History
 

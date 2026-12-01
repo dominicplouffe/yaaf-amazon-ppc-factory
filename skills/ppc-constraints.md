@@ -10,6 +10,14 @@ any "spend more" line, check the product can take it.
 
 ## Inventory
 
+**First: who holds the stock?** Amazon's inventory, restock and days-of-cover
+data cover FBA stock only. A merchant-fulfilled seller's stock sits in his own
+warehouse, and Amazon cannot see it: for those products, ask the owner and rest
+every stock statement on his answer (profile `fulfilment`: mfn; the gate
+refuses a stock finding read from Amazon for one). If he tells you his cover,
+record it as a `fact` directive on `inventory`: no finding may then argue
+with it.
+
 - **Days of cover** = available + inbound units ÷ average daily units sold
   (use the recent rate, and the rate the new spend would add). Data: FBA
   inventory planning, restock recommendations, AFN inventory.

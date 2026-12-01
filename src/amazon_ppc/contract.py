@@ -30,8 +30,12 @@ one pure so the server, the founder and the tests ask the same questions:
 
 The readable page and the workbook are rendered from the accepted report
 (`outputs`), so they cannot say what it does not. So are the one-page story
-and the presentation (`amazon_ppc.story`), from the report's `story`: short parts in plain words (`reading_grade`), each that shows a
-number naming the claims it comes from.
+and the presentation (`amazon_ppc.story`), from the report's `deck`: a fixed
+spine of chapters whose slides the seller's `profile` picks, every slide one
+claim and one exhibit naming the claims it comes from, in plain words
+(`reading_grade`). What the owner told us binds every page (`directives`), the
+findings he did not know lead (`tier`), and missing data changes the story
+instead of being printed (`deck.gaps`).
 """
 
 from __future__ import annotations
@@ -503,7 +507,18 @@ def check_report(raw: bytes | str, offered: set[str], *, receipts=None,
                             "recommendation")
 
     problems += _check_tiers(report.get("tiers"), move_ids, by_id, offered)
-    problems += _check_story(report.get("story"), by_id)
+    told = report.get("owner_inputs") if isinstance(report.get("owner_inputs"), list) else []
+    worry = (answer or {}).get("worry") if isinstance(answer, dict) else None
+    problems += _check_profile(report.get("profile"), by_id, len(told))
+    problems += _check_directives(report.get("directives"), told,
+                                  worry.get("owner") if isinstance(worry, dict) else None)
+    problems += _check_deck(report.get("deck"), report, by_id)
+    # The one page used to be written as `story`. A report may still carry
+    # one; it is held to its old rules, and the pages draw from the deck.
+    if report.get("story") is not None:
+        problems += _check_story(report.get("story"), by_id)
+    problems += _check_deck_words(report)
+    problems += _check_owner(report, by_id)
     problems += _check_playbook(report.get("playbook"), by_id, offered,
                                 len(report.get("owner_inputs") or [])
                                 if isinstance(report.get("owner_inputs"), list) else 0)
@@ -997,6 +1012,759 @@ def _check_story(story, claims: dict) -> list[str]:
     return out
 
 
+# ── the seller and the owner: what picks the slides, and what binds them ────────
+
+#: How this seller makes money. The profile picks which slides the deck holds
+#: and what each says: a rug seller and a vitamin brand get different decks.
+PROFILE_DIMS = {
+    "purchase_cycle": ("replenishment", "occasional", "one_time"),
+    "consideration": ("impulse", "considered"),
+    "catalogue": ("focused", "broad", "long_tail"),
+    "fulfilment": ("fba", "mfn", "mixed"),
+    "lifecycle": ("launch", "growth", "mature", "declining"),
+    "seasonality": ("none", "moderate", "strong"),
+}
+#: Dimensions whose value is a list of one or two (a mature line beside a launch).
+PROFILE_MULTI = ("lifecycle",)
+
+#: What an owner's answer can bind. Each is checked, never only noted.
+DIRECTIVE_KINDS = ("target", "avoid", "launch", "fact", "goal", "note")
+GOALS = ("growth", "profit", "rank", "exit", "other")
+AVOID_TOPICS = ("product_cost", "words")
+#: Words that put product cost back on a page the owner asked to keep it off.
+PRODUCT_COST_TERMS = ("product cost", "landed cost", "unit cost", "cost of goods", "cogs",
+                      "margin", "break-even", "breakeven", "break even", "contribution",
+                      "profit per", "afford", "can carry", "can pay for a sale")
+#: Words a deck for a one-time purchase cannot use: there is no repeat to sell.
+REPEAT_TERMS = ("subscribe & save", "subscribe and save", "subscription", "subscriber",
+                "lifetime value", "ltv", "reorder")
+#: What a slide never says. Missing data changes the story; it is never printed.
+GAP_PHRASES = ("not enough data", "insufficient data", "no data", "data not available",
+               "data is not available", "data unavailable", "n/a", "#div/0",
+               "not applicable", "could not be determined", "cannot be determined",
+               "too little data", "data was missing", "missing data")
+#: Words from inside the crew that mean nothing to the owner.
+JARGON = ("basket number", "dead rows", "asin-form", "grain", "load-bearing", "load bearing",
+          "receipt", "ppc-data", "ppc-analysis", "monthly_usd", "owner_inputs", "not_covered",
+          "re-derive", "rederive", "falsifier")
+#: Crew words that are also ordinary product words count only as the crew
+#: uses them: "at the campaign grain", "has a receipt", never "wood grain".
+JARGON_AS_USED = {
+    "grain": re.compile(
+        r"\b(?:at|by|per|to) (?:the |a |an )?(?:[a-z-]+ )?grain\b|\bgrain of\b"
+        r"|\b(?:row|day|daily|weekly|hourly|campaign|keyword|asin|sku|term|target)[- ]grain\b"),
+    "receipt": re.compile(
+        r"\b(?:has|have|had|with|without|cites?|its|their|every|each|a|the|per|no|data) "
+        r"receipts?\b(?! (?:book|paper|printer|roll|holder|pad|box|organi[sz]er|scanner))"),
+}
+CONTRAST = re.compile(r"\b(?:it|this)(?:['’]s| is) not\b[^.;]{0,60}?[,;—–-]\s*"
+                      r"(?:it|this)(?:['’]s| is)\b", re.IGNORECASE)
+
+
+def _mentions(text: str, term: str) -> bool:
+    """Whether a word or phrase appears as words, with its plural and common
+    endings: 'margin' finds 'margins', 'afford' finds 'affordable'."""
+    pattern = (r"(?<![a-z0-9])" + re.escape(term.lower())
+               + r"(?:s|es|ed|ing|able)?(?![a-z0-9])")
+    return re.search(pattern, text.lower()) is not None
+
+
+def _owner_index(value, count: int) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and 0 <= value < count
+
+
+def profile_values(report: dict, dim: str) -> set[str]:
+    p = (report.get("profile") or {}).get(dim) if isinstance(report.get("profile"), dict) \
+        else None
+    v = p.get("value") if isinstance(p, dict) else None
+    return {x for x in (v if isinstance(v, list) else [v]) if isinstance(x, str)}
+
+
+def _check_profile(profile, claims: dict, owner_count: int) -> list[str]:
+    dims = "; ".join(f"{k}: {'|'.join(v)}" for k, v in PROFILE_DIMS.items())
+    if not isinstance(profile, dict):
+        return ["profile is required: how this seller makes money, as {dimension: {value, "
+                "claims | owner}}. It picks the deck's slides (skill ppc-story). " + dims]
+    out: list[str] = []
+    for dim, options in PROFILE_DIMS.items():
+        where = f"profile.{dim}"
+        p = profile.get(dim)
+        if not isinstance(p, dict):
+            out.append(f"{where} is required as {{value, claims | owner}}; value is one of "
+                       + "|".join(options))
+            continue
+        v = p.get("value")
+        if dim in PROFILE_MULTI:
+            vals = v if isinstance(v, list) else [v]
+            ok = 1 <= len(vals) <= 2 and len(set(map(str, vals))) == len(vals)
+        else:
+            vals, ok = [v], not isinstance(v, list)
+        if not ok or any(x not in options for x in vals):
+            out.append(f"{where}.value is " + ("one or two of " if dim in PROFILE_MULTI
+                                               else "one of ") + "|".join(options))
+        cited = _ids(p.get("claims"))
+        for ref in cited:
+            if ref not in claims:
+                out.append(f"{where} names claim {ref!r}, which is not in claims")
+        owner = p.get("owner")
+        if owner is not None and not _owner_index(owner, owner_count):
+            out.append(f"{where}.owner is the index of the owner_inputs answer it rests on")
+        if not cited and owner is None:
+            out.append(f"{where} rests on claims from the account's data or on the owner's "
+                       "answer (owner: its owner_inputs index)")
+    return out
+
+
+def _check_directives(dirs, told: list, worry_owner) -> list[str]:
+    """Every answer the owner gave becomes a directive the gate can check: what
+    it requires and what it forbids. An answer only noted is an answer ignored."""
+    count = len(told)
+    if dirs is None:
+        dirs = []
+    if not isinstance(dirs, list):
+        return ["directives is a list: [{owner, kind, says, ...}], one or more per answer the "
+                "owner gave"]
+    out: list[str] = []
+    named: set[int] = set()
+    for i, d in enumerate(dirs):
+        where = f"directives[{i}]"
+        if not isinstance(d, dict):
+            out.append(f"{where} is an object")
+            continue
+        if not _owner_index(d.get("owner"), count):
+            out.append(f"{where}.owner is the index of the owner_inputs answer it comes from")
+        else:
+            named.add(d["owner"])
+        kind = d.get("kind")
+        if kind not in DIRECTIVE_KINDS:
+            out.append(f"{where}.kind is one of {', '.join(DIRECTIVE_KINDS)}")
+            continue
+        if not _line(d.get("says"), 200):
+            out.append(f"{where}.says is required (≤200 chars): how the audit applies it, as "
+                       f"you read it back to the owner; {ONE_LINE}")
+        if kind == "target":
+            rng = d.get("range")
+            if d.get("metric") not in ("acos", "tacos") or not (
+                    isinstance(rng, list) and len(rng) == 2 and all(_number(x) for x in rng)
+                    and 0 < rng[0] <= rng[1] <= 300):
+                out.append(f"{where} is a target: metric acos or tacos, and range [low, high] "
+                           "in percent, as the owner gave it")
+        elif kind == "avoid":
+            terms = d.get("terms")
+            if d.get("topic") not in AVOID_TOPICS:
+                out.append(f"{where}.topic is product_cost or words")
+            elif d["topic"] == "words" and not (
+                    isinstance(terms, list) and 1 <= len(terms) <= 12
+                    and all(_line(t, 40) for t in terms)):
+                out.append(f"{where}.terms lists the 1-12 words the owner does not want to read")
+        elif kind == "launch":
+            terms = d.get("terms")
+            if not (isinstance(terms, list) and 1 <= len(terms) <= 8
+                    and all(_line(t, 40) for t in terms)):
+                out.append(f"{where}.terms lists the 1-8 words that name the launched line "
+                           "(\"lamp\")")
+        elif kind == "fact" and not (isinstance(d.get("area"), str) and d["area"] in BY_AREA):
+            out.append(f"{where}.area is the area the owner's fact settles: one of "
+                       + ", ".join(BY_AREA))
+        elif kind == "goal" and d.get("goal") not in GOALS:
+            out.append(f"{where}.goal is one of {', '.join(GOALS)}")
+    for idx in range(count):
+        if idx not in named and idx != worry_owner:
+            q = told[idx].get("question") if isinstance(told[idx], dict) else ""
+            out.append(f"owner_inputs[{idx}] (\"{str(q)[:80]}\") has no directive: record what "
+                       "the answer requires or forbids (kind note if it binds nothing)")
+    return out
+
+
+def directives(report: dict, kind: str | None = None) -> list[dict]:
+    ds = report.get("directives")
+    return [d for d in ds if isinstance(d, dict) and (kind is None or d.get("kind") == kind)] \
+        if isinstance(ds, list) else []
+
+
+def _avoid_terms(report: dict) -> list[tuple[str, int]]:
+    out = []
+    for d in directives(report, "avoid"):
+        terms = PRODUCT_COST_TERMS if d.get("topic") == "product_cost" else d.get("terms")
+        terms = terms if isinstance(terms, (list, tuple)) else []
+        out += [(t, d.get("owner")) for t in terms if isinstance(t, str)]
+    return out
+
+
+def client_texts(report: dict) -> list[tuple[str, str]]:
+    """Every piece of text a page the owner or his team reads prints, with
+    where it is: what the owner's directives and the writing rules scan."""
+    out: list[tuple[str, str]] = []
+
+    def add(where, value):
+        if isinstance(value, str) and value.strip():
+            out.append((where, value))
+
+    a = report.get("answer") if isinstance(report.get("answer"), dict) else {}
+    add("answer.headline", a.get("headline"))
+    add("answer.scale", a.get("scale"))
+    if isinstance(a.get("worry"), dict):
+        add("answer.worry.response", a["worry"].get("response"))
+    if isinstance(report.get("business"), dict):
+        add("business.portrait", report["business"].get("portrait"))
+    econ = report.get("economics") if isinstance(report.get("economics"), dict) else {}
+    add("economics.note", econ.get("note"))
+    for i, b in enumerate(econ.get("bands") or [] if isinstance(econ.get("bands"), list) else []):
+        if isinstance(b, dict):
+            add(f"economics.bands[{i}].basis", b.get("basis"))
+    for i, ch in enumerate(report.get("chapters") or []
+                           if isinstance(report.get("chapters"), list) else []):
+        if isinstance(ch, dict):
+            add(f"chapters[{i}].title", ch.get("title"))
+            add(f"chapters[{i}].takeaway", ch.get("takeaway"))
+    for c in report.get("claims") or [] if isinstance(report.get("claims"), list) else []:
+        if isinstance(c, dict):
+            add(f"claim {c.get('id')}.statement", c.get("statement"))
+            add(f"claim {c.get('id')}.falsifier", c.get("falsifier"))
+            if isinstance(c.get("test"), dict):
+                add(f"claim {c.get('id')}.test", f"{c['test'].get('method', '')} "
+                                                f"{c['test'].get('result', '')}")
+    for m in report.get("moves") or [] if isinstance(report.get("moves"), list) else []:
+        if isinstance(m, dict):
+            for k in ("why", "what", "stop_rule"):
+                add(f"move {m.get('id')}.{k}", m.get(k))
+            if isinstance(m.get("check"), dict):
+                add(f"move {m.get('id')}.check.expect", m["check"].get("expect"))
+    for i, x in enumerate(report.get("leave_alone") or []
+                          if isinstance(report.get("leave_alone"), list) else []):
+        if isinstance(x, dict):
+            add(f"leave_alone[{i}]", f"{x.get('what', '')} {x.get('checked', '')}")
+    pb = report.get("playbook") if isinstance(report.get("playbook"), dict) else {}
+    st = pb.get("strategy") if isinstance(pb.get("strategy"), dict) else {}
+    add("playbook.strategy.why", st.get("why"))
+    add("playbook.strategy.fit_why", st.get("fit_why"))
+    for t in pb.get("tactics") or [] if isinstance(pb.get("tactics"), list) else []:
+        if isinstance(t, dict):
+            add(f"playbook tactic {t.get('id')}.why", t.get("why"))
+    for i, q in enumerate(report.get("questions") or []
+                          if isinstance(report.get("questions"), list) else []):
+        if isinstance(q, dict):
+            add(f"questions[{i}]", f"{q.get('question', '')} {q.get('why', '')}")
+    out += owner_texts(report)
+    return out
+
+
+def owner_texts(report: dict) -> list[tuple[str, str]]:
+    """The text of the deck, the one page and the answer: what the owner reads
+    first, held to the writing rules as well as his directives."""
+    out: list[tuple[str, str]] = []
+
+    def walk(node, where):
+        if isinstance(node, str):
+            if node.strip():
+                out.append((where, node))
+        elif isinstance(node, dict):
+            for k, v in node.items():
+                if k not in ("claims", "id", "slot", "tier", "kind", "tone", "icon", "angle",
+                             "chapter", "gaps", "read", "owner", "value", "better", "stages",
+                             "highlight"):
+                    walk(v, f"{where}.{k}")
+        elif isinstance(node, list):
+            for i, v in enumerate(node):
+                walk(v, f"{where}[{i}]")
+
+    deck = report.get("deck")
+    if isinstance(deck, dict):
+        walk({k: v for k, v in deck.items() if k != "gaps"}, "deck")
+    if isinstance(report.get("story"), dict):
+        walk(report["story"], "story")
+    a = report.get("answer") if isinstance(report.get("answer"), dict) else {}
+    if isinstance(a.get("headline"), str):
+        out.append(("answer.headline", a["headline"]))
+    return out
+
+
+# ── the deck: the presentation and the one page ─────────────────────────────────
+
+#: Every slide the deck can hold: (chapter, core). A core slide is always there,
+#: unless its data is missing or thin and deck.gaps says what the story did
+#: instead. A module slide is there when the seller profile calls for it.
+SLOTS = {
+    "revenue_trend": ("business", True),
+    "customer_economics": ("business", True),
+    "category_mix": ("business", True),
+    "top_products": ("business", True),
+    "paid_vs_organic": ("business", True),
+    "launch_progress": ("business", False),
+    "seasonality": ("business", False),
+    "ad_types": ("media", True),
+    "funnel": ("media", False),
+    "targeting": ("media", True),
+    "search_segments": ("media", True),
+    "search_share": ("media", True),
+    "placements_audiences": ("media", False),
+    "catalogue_coverage": ("media", False),
+    "spend_buckets": ("opportunities", True),
+    "cleanup": ("opportunities", True),
+    "finding": ("opportunities", True),
+    "growth_plan": ("opportunities", True),
+}
+CHAPTERS = ("business", "media", "opportunities")
+CHAPTER_TITLES = {"business": "Business overview", "media": "Current media coverage",
+                  "opportunities": "Opportunities"}
+#: Hygiene: what anyone sees in the console in ten minutes. Diagnostic: why a
+#: number moved. Insight: changes a decision and needed this analysis to see.
+TIERS_OF_FINDING = ("hygiene", "diagnostic", "insight", "context")
+GAP_HANDLING = ("substituted", "widened", "folded", "left_out", "recommended")
+#: What the gap does to the slide: still there (another source, a wider lens)
+#: or gone from the deck (folded into another, left out, turned into an ask).
+GAP_KEEPS_SLIDE = ("substituted", "widened")
+FUNNEL_STAGES = ("awareness", "discovery", "consideration", "conversion", "purchase",
+                 "loyalty", "retention")
+ANGLES = ("repeat", "single_sale")
+EXHIBIT_KINDS = (*CHART_KINDS, "trend", "table", "kpis")
+MIN_INSIGHTS = 3
+
+
+def _check_exhibit(ex, where: str) -> list[str]:
+    if not isinstance(ex, dict) or ex.get("kind") not in EXHIBIT_KINDS:
+        return [f"{where}.kind is one of {', '.join(EXHIBIT_KINDS)}: every slide shows one "
+                "exhibit"]
+    kind = ex["kind"]
+    if kind in CHART_KINDS:
+        return _check_chart(ex, where)
+    out = []
+    if not _line(ex.get("title"), 60):
+        out.append(f"{where}.title is required (≤60 chars): what the exhibit shows")
+    if kind == "trend":
+        pts = ex.get("points")
+        if not isinstance(pts, list) or not 4 <= len(pts) <= 36:
+            return out + [f"{where}.points holds 4-36 {{label, value}}, oldest first"]
+        for i, p in enumerate(pts):
+            if not isinstance(p, dict) or not _line(p.get("label"), 12) \
+                    or not _number(p.get("value")) or p["value"] < 0:
+                out.append(f"{where}.points[{i}] needs a label (≤12) and a value of 0 or more")
+        if ex.get("unit", "") not in ("$", "%", ""):
+            out.append(f"{where}.unit is $, % or empty")
+    elif kind == "table":
+        cols, rows = ex.get("columns"), ex.get("rows")
+        if not (isinstance(cols, list) and 2 <= len(cols) <= 6
+                and all(_line(c, 24) for c in cols)):
+            return out + [f"{where}.columns holds 2-6 headings (≤24 chars each)"]
+        if not isinstance(rows, list) or not 1 <= len(rows) <= 8:
+            return out + [f"{where}.rows holds 1-8 rows"]
+        for i, r in enumerate(rows):
+            if not (isinstance(r, list) and len(r) == len(cols)):
+                out.append(f"{where}.rows[{i}] has one cell per column ({len(cols)})")
+                continue
+            for j, cell in enumerate(r):
+                if not _line(cell, 40):
+                    out.append(f"{where}.rows[{i}][{j}] is filled (≤40 chars): a table never "
+                               "shows an empty cell")
+        hl = ex.get("highlight")
+        if hl is not None and not (isinstance(hl, int) and not isinstance(hl, bool)
+                                   and 0 <= hl < len(rows)):
+            out.append(f"{where}.highlight is the index of the row to draw the eye to")
+    elif kind == "kpis":
+        items = ex.get("items")
+        if not isinstance(items, list) or not 2 <= len(items) <= 4:
+            return out + [f"{where}.items holds 2-4 {{label, now, was, change, better}}"]
+        for i, n in enumerate(items):
+            w = f"{where}.items[{i}]"
+            if not isinstance(n, dict) or not _line(n.get("label"), 18) \
+                    or not _line(n.get("now"), 10):
+                out.append(f"{w} needs label (≤18) and now (≤10)")
+                continue
+            for k, lim in (("was", 24), ("change", 12)):
+                if n.get(k) is not None and not _line(n[k], lim):
+                    out.append(f"{w}.{k} is ≤{lim} chars")
+            if n.get("better") not in (True, False, None):
+                out.append(f"{w}.better is true (good news), false or null")
+    return out
+
+
+def _slide_text(s: dict) -> str:
+    tk = s.get("takeaways")
+    parts = [s.get("title"), s.get("sub"), *(tk if isinstance(tk, list) else [])]
+    return " ".join(p for p in parts if isinstance(p, str))
+
+
+def _check_deck(deck, report: dict, claims: dict) -> list[str]:
+    """The presentation and the one page: a fixed spine of chapters, the
+    slides inside fitted to the seller, the owner's own words first, the
+    findings he did not know leading, and no gap ever printed."""
+    if not isinstance(deck, dict):
+        return ["deck is required: the presentation and the one page, as chapters of slides "
+                "fitted to this seller (skill ppc-story): {title, headline, accent, lede, told, "
+                "read, slides, plan, asks, gaps}"]
+    out: list[str] = []
+    told_in = report.get("owner_inputs") if isinstance(report.get("owner_inputs"), list) else []
+
+    if not _line(deck.get("title"), 40) or "attribution" in str(deck.get("title")).lower():
+        out.append("deck.title is the business's name as the owner says it (≤40 chars), not "
+                   "the data source's account label")
+    if not _line(deck.get("headline"), 60) or len(str(deck.get("headline")).split()) > 9:
+        out.append("deck.headline is required: the answer in 9 words or fewer (≤60 chars)")
+    accent = deck.get("accent")
+    if accent is not None and not (_line(accent, 30) and accent in str(deck.get("headline"))):
+        out.append("deck.accent is a word or two of the headline, as it is written there")
+    if not _line(deck.get("lede"), 160):
+        out.append(f"deck.lede is required (≤160 chars): the two sentences under it; {ONE_LINE}")
+
+    # What you told us: every directive is shown back to the owner.
+    told = deck.get("told")
+    shown: set[int] = set()
+    if not isinstance(told, list) or (told_in and not told) \
+            or len(told) > max(6, len(told_in)):
+        out.append("deck.told holds 1-6 {owner, says, we} (more only when he gave more answers): what the owner told us and what the "
+                   "audit did with it (the second slide)" if told_in else
+                   "deck.told is a list (empty when the owner said nothing)")
+        told = []
+    for i, t in enumerate(told):
+        w = f"deck.told[{i}]"
+        if not isinstance(t, dict) or not _owner_index(t.get("owner"), len(told_in)):
+            out.append(f"{w}.owner is the index of the owner_inputs answer it shows")
+            continue
+        shown.add(t["owner"])
+        if not _line(t.get("says"), 90) or not _line(t.get("we"), 140):
+            out.append(f"{w} needs says (≤90: his words, shortened) and we (≤140: what the "
+                       "audit did with them)")
+    for d in directives(report):
+        if d.get("kind") != "note" and _owner_index(d.get("owner"), len(told_in)) \
+                and d["owner"] not in shown:
+            out.append(f"deck.told does not show owner_inputs[{d['owner']}]: every answer that "
+                       "binds the audit is read back to the owner on the second slide")
+
+    # The slides.
+    slides = deck.get("slides")
+    if not isinstance(slides, list) or not slides:
+        out.append("deck.slides is required: the chapters' slides, each {id, slot, title, sub, "
+                   "exhibit, takeaways, tier, claims, source}")
+        slides = []
+    if len(slides) > 24:
+        out.append("deck.slides holds 24 slides at most: cut, do not shrink")
+    by_id: dict[str, dict] = {}
+    by_slot: dict[str, list[dict]] = {}
+    for i, s in enumerate(slides):
+        w = f"deck.slides[{i}]"
+        if not isinstance(s, dict) or not _text(s.get("id"), 16):
+            out.append(f"{w}.id is required (≤16 chars, e.g. \"S4\")")
+            continue
+        if s["id"] in by_id:
+            out.append(f"deck slide {s['id']} appears twice")
+            continue
+        by_id[s["id"]] = s
+        w = f"deck slide {s['id']}"
+        slot = s.get("slot")
+        if not isinstance(slot, str) or slot not in SLOTS:
+            out.append(f"{w}.slot is one of {', '.join(SLOTS)}")
+            continue
+        by_slot.setdefault(slot, []).append(s)
+        title = s.get("title")
+        if not _line(title, 70) or len(str(title).split()) > 12:
+            out.append(f"{w}.title is the slide's claim in 12 words or fewer (≤70 chars), not a "
+                       "topic label")
+        if not _line(s.get("sub"), 140):
+            out.append(f"{w}.sub is required (≤140 chars): what the exhibit is, and its period")
+        tk = s.get("takeaways")
+        if not (isinstance(tk, list) and 2 <= len(tk) <= 4):
+            out.append(f"{w}.takeaways holds 2-4 lines, each ending in what it means for the "
+                       "business")
+        else:
+            for j, t in enumerate(tk):
+                if not _line(t, 150):
+                    out.append(f"{w}.takeaways[{j}] is ≤150 chars; {ONE_LINE}")
+                elif _line(title, 70) and t.strip().rstrip(".") == str(title).strip().rstrip("."):
+                    out.append(f"{w}.takeaways[{j}] repeats the title: say what it means")
+        if not _line(s.get("source"), 100):
+            out.append(f"{w}.source is required (≤100 chars): the Amazon report and period, "
+                       "in the client's words")
+        if s.get("tier") not in TIERS_OF_FINDING:
+            out.append(f"{w}.tier is one of {', '.join(TIERS_OF_FINDING)}")
+        out += _check_exhibit(s.get("exhibit"), f"{w}.exhibit")
+        ids = _ids(s.get("claims"))
+        if not ids:
+            out.append(f"{w}.claims names the claims its numbers come from")
+        for ref in ids:
+            if ref not in claims:
+                out.append(f"{w} names claim {ref!r}, which is not in claims")
+        if slot == "cleanup" and s.get("tier") != "hygiene":
+            out.append(f"{w} is the cleanup slide: its tier is hygiene")
+        if s.get("tier") == "hygiene" and slot != "cleanup":
+            out.append(f"{w} is hygiene (anyone sees it in the console in ten minutes): it "
+                       "goes on the one cleanup slide, never anywhere else")
+        if slot == "finding" and s.get("tier") != "insight":
+            out.append(f"{w} is a finding slide: its tier is insight (it changes a decision "
+                       "and needed this analysis to see), or it belongs on another slide")
+    if len(by_slot.get("cleanup", [])) > 1:
+        out.append("deck has one cleanup slide: the obvious fixes share it")
+
+    # Rule 5: a core slide is there, or the gap is handled and the story changed.
+    gaps = deck.get("gaps") if deck.get("gaps") is not None else []
+    handled: dict[str, str] = {}
+    if not isinstance(gaps, list):
+        out.append("deck.gaps is a list of {slot, handled, note}")
+        gaps = []
+    for i, g in enumerate(gaps):
+        w = f"deck.gaps[{i}]"
+        if not isinstance(g, dict) or not isinstance(g.get("slot"), str) \
+                or g["slot"] not in SLOTS or g.get("handled") not in GAP_HANDLING or not _line(g.get("note"), 300):
+            out.append(f"{w} is {{slot, handled: {'|'.join(GAP_HANDLING)}, note (≤300): what "
+                       "was missing or thin and what the story does instead}}")
+            continue
+        handled[g["slot"]] = g["handled"]
+        present = bool(by_slot.get(g["slot"]))
+        if g["handled"] in GAP_KEEPS_SLIDE and not present:
+            out.append(f"{w} says {g['slot']} was {g['handled']}: its slide is still in the "
+                       "deck, answered from that other source or wider lens")
+        if g["handled"] not in GAP_KEEPS_SLIDE and present:
+            out.append(f"{w} says {g['slot']} was {g['handled']}, but its slide is still in "
+                       "the deck")
+
+    def required(slot, why):
+        if not by_slot.get(slot) and slot not in handled:
+            out.append(f"deck has no {slot} slide ({why}). If its data is missing or thin, "
+                       "do not print that: change the story and say how in deck.gaps "
+                       f"({'|'.join(GAP_HANDLING)})")
+
+    for slot, (_, core) in SLOTS.items():
+        if core and slot != "finding":
+            required(slot, f"a core slide of {CHAPTER_TITLES[SLOTS[slot][0]]}")
+
+    cycle = profile_values(report, "purchase_cycle")
+    life = profile_values(report, "lifecycle")
+    if "launch" in life or directives(report, "launch"):
+        required("launch_progress", "the seller has a launch")
+    if "strong" in profile_values(report, "seasonality"):
+        required("seasonality", "the profile says demand is strongly seasonal")
+    if "none" in profile_values(report, "seasonality") and by_slot.get("seasonality"):
+        out.append("deck has a seasonality slide, but the profile says there is no season")
+    if "long_tail" in profile_values(report, "catalogue"):
+        required("catalogue_coverage", "the profile says the catalogue has a long tail")
+    for s in by_slot.get("customer_economics", []):
+        want = {"replenishment": "repeat", "one_time": "single_sale"}.get(next(iter(cycle), ""))
+        if s.get("angle") not in ANGLES:
+            out.append(f"deck slide {s['id']}.angle is repeat (customers come back) or "
+                       "single_sale (each sale pays for itself)")
+        elif want and s["angle"] != want:
+            out.append(f"deck slide {s['id']}.angle is {want}: the profile says the purchase "
+                       f"cycle is {next(iter(cycle))}")
+    for s in by_slot.get("funnel", []):
+        stages = s.get("stages")
+        if not (isinstance(stages, list) and 2 <= len(stages) <= 5
+                and all(x in FUNNEL_STAGES for x in stages)):
+            out.append(f"deck slide {s['id']}.stages lists the 2-5 buying stages it covers, "
+                       "fitted to how this customer buys: " + ", ".join(FUNNEL_STAGES))
+        elif "one_time" in cycle and {"loyalty", "retention"} & set(stages):
+            out.append(f"deck slide {s['id']} has a loyalty or retention stage, but the "
+                       "customer buys once: use discovery, consideration and purchase")
+    if "one_time" in cycle:
+        for where, text in owner_texts(report):
+            for term in REPEAT_TERMS:
+                if _mentions(text, term):
+                    out.append(f"{where} says \"{term}\", but the profile says the customer "
+                               "buys once: there is no repeat revenue to sell here")
+
+    # Rule 2: the findings he did not know lead.
+    insights = [s for s in slides if isinstance(s, dict) and s.get("tier") == "insight"
+                and isinstance(s.get("slot"), str)
+                and SLOTS.get(s["slot"], ("",))[0] == "opportunities"]
+    if len(insights) < MIN_INSIGHTS:
+        out.append(f"deck.opportunities holds {len(insights)} insight slides; it needs at least "
+                   f"{MIN_INSIGHTS}: findings that change a decision and that the owner could "
+                   "not see in his console. Hunt where the profile says they hide (skill "
+                   "ppc-story), or tell the chairman before drafting")
+    read = _ids(deck.get("read"))
+    if not 2 <= len(read) <= 3:
+        out.append("deck.read names the 2-3 slides that are \"our read\": the insights that lead")
+    for ref in read:
+        s = by_id.get(ref)
+        if s is None:
+            out.append(f"deck.read names slide {ref!r}, which is not in deck.slides")
+        elif s.get("tier") != "insight":
+            out.append(f"deck.read names slide {ref}, which is {s.get('tier')}: only insights "
+                       "lead, the obvious proves we saw it")
+
+    # The roadmap and the asks keep the legacy shapes.
+    plan = deck.get("plan")
+    if not isinstance(plan, list) or len(plan) != 3:
+        out.append("deck.plan holds 3 steps: {when, title, text, items}")
+    else:
+        for i, p in enumerate(plan):
+            if not isinstance(p, dict) or not _line(p.get("when"), 12) \
+                    or not _line(p.get("title"), 24) or not _line(p.get("text"), 90):
+                out.append(f"deck.plan[{i}] needs when (≤12), title (≤24) and text (≤90)")
+            elif p.get("items") is not None and not (
+                    isinstance(p["items"], list) and len(p["items"]) <= 3
+                    and all(_line(x, 30) for x in p["items"])):
+                out.append(f"deck.plan[{i}].items holds up to 3 lines of ≤30 chars")
+    asks = deck.get("asks") if deck.get("asks") is not None else []
+    if not isinstance(asks, list) or len(asks) > 3 or any(
+            not isinstance(a, dict) or not _line(a.get("question"), 70)
+            or not _line(a.get("why"), 90) for a in asks):
+        out.append("deck.asks holds up to 3 {question (≤70), why (≤90)}: decisions only the "
+                   "owner can make")
+    return out
+
+
+def _check_owner(report: dict, claims: dict) -> list[str]:
+    """The owner's directives against everything a page prints, the profile's
+    word on what Amazon's data can see, and the writing rules on the deck."""
+    out: list[str] = []
+    texts = client_texts(report)
+    for term, owner in _avoid_terms(report):
+        for where, text in texts:
+            # His own words, read back to him, may say what he said.
+            if re.search(r"\.told\[\d+\]\.says$", where):
+                continue
+            if _mentions(text, term):
+                out.append(f"{where} says \"{term}\": the owner asked us to keep that off the "
+                           f"pages (owner_inputs[{owner}]). Say it without it, or leave it out")
+    deck = report.get("deck") if isinstance(report.get("deck"), dict) else {}
+    slides = {s["id"]: s for s in deck.get("slides") or []
+              if isinstance(s, dict) and isinstance(s.get("id"), str)} \
+        if isinstance(deck.get("slides"), list) else {}
+    for d in directives(report, "launch"):
+        terms = [t for t in d.get("terms") if isinstance(t, str)] \
+            if isinstance(d.get("terms"), list) else []
+        heads = [("deck.headline", deck.get("headline")), ("deck.lede", deck.get("lede")),
+                 ("answer.headline", (report.get("answer") or {}).get("headline")
+                  if isinstance(report.get("answer"), dict) else None)]
+        top = _ids((report.get("answer") or {}).get("top")) \
+            if isinstance(report.get("answer"), dict) else []
+        heads += [(f"answer.top claim {c}", (claims.get(c) or {}).get("statement")) for c in top]
+        heads += [(f"deck slide {sid}", _slide_text(s)) for sid, s in slides.items()
+                  if s.get("slot") in ("cleanup", "finding")]
+        if isinstance(report.get("story"), dict):
+            st = report["story"]
+            heads += [("story.headline", st.get("headline")), ("story.lede", st.get("lede"))]
+            heads += [(f"story.leaks[{i}]", f"{x.get('name', '')} {x.get('text', '')}")
+                      for i, x in enumerate(st.get("leaks") if isinstance(st.get("leaks"), list)
+                                            else []) if isinstance(x, dict)]
+        for where, text in heads:
+            for term in terms:
+                if isinstance(text, str) and _mentions(text, term):
+                    out.append(f"{where} names \"{term}\": the owner said that line is a launch "
+                               f"and over target by design (owner_inputs[{d.get('owner')}]). "
+                               "Judge it on the launch_progress slide only, never as a leak "
+                               "or a headline")
+    for d in directives(report, "target"):
+        rng = d.get("range")
+        if not (isinstance(rng, list) and len(rng) == 2 and all(_number(x) for x in rng)):
+            continue  # _check_directives has said how to write it
+        launch = bool(directives(report, "launch"))
+        econ = report.get("economics") if isinstance(report.get("economics"), dict) else {}
+        for i, b in enumerate(econ.get("bands") or [] if isinstance(econ.get("bands"), list)
+                              else []):
+            if not isinstance(b, dict) or (launch and b.get("job") == "launch") \
+                    or d.get("metric") != "acos":
+                continue
+            if b.get("affordable_acos") != rng or b.get("owner") != d.get("owner"):
+                out.append(f"economics.bands[{i}] is not judged against the owner's own ACoS "
+                           f"range (owner_inputs[{d.get('owner')}]): affordable_acos {rng} and "
+                           f"owner {d.get('owner')}. His target is the yardstick, not one we "
+                           "derive")
+        on_launch = {id(s.get("exhibit")) for s in slides.values()
+                     if launch and s.get("slot") == "launch_progress"}
+        for where, node in _scale_charts(report):
+            line = node.get("line") if isinstance(node.get("line"), dict) else {}
+            v = line.get("value")
+            # A scale that measures something else says so (metric); the launch
+            # slide is judged on rank and sales, as the launch band is.
+            if node.get("metric", "acos") != "acos" or id(node) in on_launch:
+                continue
+            if d.get("metric") == "acos" and _number(v) and not rng[0] <= v <= rng[1]:
+                out.append(f"{where}.line is {v}%: the owner's range is {rng[0]}-{rng[1]}%. "
+                           "Read the points against his target (a scale that is not ACoS "
+                           "names what it measures in metric)")
+    targets = {d.get("owner") for d in directives(report, "target")
+               if d.get("metric") == "acos" and isinstance(d.get("owner"), int)}
+    econ = report.get("economics") if isinstance(report.get("economics"), dict) else {}
+    for i, b in enumerate(econ.get("bands") if isinstance(econ.get("bands"), list) else []):
+        if isinstance(b, dict) and b.get("owner") is not None and not (
+                isinstance(b["owner"], int) and b["owner"] in targets):
+            out.append(f"economics.bands[{i}].owner is the owner_inputs index of the ACoS target "
+                       "the owner gave (a target directive, metric acos): without one the band "
+                       "is ours, so leave owner out")
+    for d in directives(report, "fact"):
+        for c in claims.values():
+            if c.get("area") == d.get("area") and c.get("kind") in (
+                    "fix", "risk", "opportunity", "forecast") and not any(
+                    isinstance(e, dict) and e.get("owner") == d.get("owner")
+                    for e in c.get("evidence") or []):
+                out.append(f"claim {c['id']} is about {d.get('area')}, which the owner settled "
+                           f"(owner_inputs[{d.get('owner')}]): a finding there rests on his "
+                           "answer, never on data against it")
+    if "mfn" in profile_values(report, "fulfilment"):
+        for c in claims.values():
+            if c.get("area") == "inventory" and c.get("kind") != "context" and not any(
+                    isinstance(e, dict) and e.get("owner") is not None
+                    for e in c.get("evidence") or []):
+                out.append(f"claim {c['id']} reads stock from Amazon, but the profile says the "
+                           "seller ships it himself: Amazon's inventory covers FBA stock only. "
+                           "Ask the owner, and rest it on his answer")
+    ids = {c for c in claims} | {m["id"] for m in (report.get("moves") if isinstance(
+        report.get("moves"), list) else []) if isinstance(m, dict) and isinstance(m.get("id"), str)}
+    ids = {i for i in ids if isinstance(i, str) and len(i) <= 6}
+    for where, text in owner_texts(report):
+        low = text.lower()
+        for phrase in GAP_PHRASES:
+            if _mentions(low, phrase) or (phrase.startswith("#") and phrase in low):
+                out.append(f"{where} says \"{phrase}\": a page never prints a gap. Change the "
+                           "story and record it in deck.gaps")
+        for term in JARGON:
+            used = JARGON_AS_USED.get(term)
+            if used.search(low) if used else _mentions(low, term):
+                out.append(f"{where} says \"{term}\": the crew's word, not the owner's. Say "
+                           "what it means")
+        for token in re.findall(r"\b[A-Z]{1,2}-?\d{1,3}\b", text):
+            if token in ids or re.fullmatch(r"R-\d{2}", token):
+                out.append(f"{where} prints {token}, an id from inside the audit: the owner "
+                           "never sees one")
+        if CONTRAST.search(text):
+            out.append(f"{where} uses \"it's not X, it's Y\": state the finding plainly")
+    return out
+
+
+def _check_deck_words(report: dict) -> list[str]:
+    """The deck in the owner's words: the reading grade the story is held to,
+    on what the slides say (his own words on the second slide are his)."""
+    deck = report.get("deck")
+    if not isinstance(deck, dict):
+        return []
+    texts = [t for w, t in owner_texts({"deck": deck})
+             if not re.search(r"\.told\[\d+\]\.says$", w)
+             and ".exhibit." not in w and not w.endswith(".source")]
+    out = []
+    for text in texts:
+        for sentence in re.split(r"(?<=[.?!])\s+", text.strip()):
+            if len(re.findall(r"[A-Za-z][A-Za-z'’]*", sentence)) >= 6 and \
+                    reading_grade([sentence])[0] > STORY_SENTENCE_GRADE:
+                out.append(f"deck: \"{sentence[:120]}\" is too hard to read (grade "
+                           f"{reading_grade([sentence])[0]}). Say it in short, common words")
+    grade, long = reading_grade(texts)
+    if grade > STORY_GRADE:
+        out.append(f"deck reads at grade {grade}; keep it at {STORY_GRADE} or under: short "
+                   "sentences and short, common words")
+    if long:
+        out.append(f"deck has a sentence over {STORY_SENTENCE_WORDS} words: \"{long[:120]}\". "
+                   "Split it")
+    return out
+
+
+def _scale_charts(report: dict) -> list[tuple[str, dict]]:
+    found = []
+
+    def walk(node, where):
+        if isinstance(node, dict):
+            if node.get("kind") == "scale":
+                found.append((where, node))
+            for k, v in node.items():
+                walk(v, f"{where}.{k}")
+        elif isinstance(node, list):
+            for i, v in enumerate(node):
+                walk(v, f"{where}[{i}]")
+
+    for key in ("deck", "story"):
+        walk(report.get(key), key)
+    return found
+
+
 def _check_tiers(tiers, moves: dict, claims: dict, offered: set[str]) -> list[str]:
     scale = BY_AREA["scale"]
     if not available(scale, offered):
@@ -1319,6 +2087,17 @@ def _sentence(value) -> str:
     return " ".join(str(value or "").split()).rstrip(".")
 
 
+def _needs(why: str) -> str:
+    """The platform's reason a tactic could not be read, as what would read it."""
+    prefix = "the connected data source does not offer: "
+    return "needs " + why[len(prefix):] if why.startswith(prefix) else why
+
+
+def _lower(text: str) -> str:
+    """A sentence's first letter lowered to follow a colon; an acronym is kept."""
+    return text if text[1:2].isupper() else text[:1].lower() + text[1:]
+
+
 def _close(text: str) -> str:
     return text if text.endswith(("?", "!")) else text + "."
 
@@ -1345,6 +2124,10 @@ def _playbook_lines(report: dict) -> list[str]:
     out.append("")
     goal = f"**What you told us you want:** {_close(view['goal'])} " if view["goal"] else ""
     out += [f"{goal}**{FIT_SAYS[view['fit']]}** {_close(view['fit_why'])}", ""]
+    off = [t for t, _ in _avoid_terms(report)]
+    groups = {k: [x for x in v if not any(_mentions(x["title"], t) for t in off)]
+              for k, v in view["groups"].items()}
+    view = {**view, "groups": groups}
     for verdict, label in PB.GROUPS:
         items = view["groups"][verdict]
         if not items:
@@ -1359,8 +2142,8 @@ def _playbook_lines(report: dict) -> list[str]:
         out += ["**Does not apply here:** " + "; ".join(
             x["title"] for x in view["groups"]["not_applicable"]) + ".", ""]
     if view["groups"]["not_assessed"]:
-        out += ["**Could not check:**", ""]
-        out += [f"- {x['title']}: {_close(x['why'])}"
+        out += ["**Next to check:**", ""]
+        out += [f"- {x['title']}: {_close(_needs(x['why']))}"
                 + (f" We asked: {_close(x['tried'])}" if x["tried"] else "")
                 for x in view["groups"]["not_assessed"]]
         out.append("")
@@ -1369,12 +2152,13 @@ def _playbook_lines(report: dict) -> list[str]:
 
 # ── the review ──────────────────────────────────────────────────────────────────
 
-CRITERIA = ("R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11")
+CRITERIA = ("R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13")
 CRITERIA_TITLES = {
     "R1": "Knows the business", "R2": "Right yardstick", "R3": "Traceable",
     "R4": "Statistically sound", "R5": "Incremental", "R6": "Sees the demand",
     "R7": "Sees the constraints", "R8": "Executable", "R9": "Honest",
-    "R10": "Tells a story", "R11": "Reads the playbook"}
+    "R10": "Tells a story", "R11": "Reads the playbook", "R12": "Follows the owner",
+    "R13": "Tells him something new"}
 #: A re-derived number within this of the reported one matches.
 
 
@@ -1382,7 +2166,7 @@ def check_review(raw: bytes | str) -> dict:
     """A review's rubric, or every reason it cannot be accepted. Which version it
     reviews, who may write it, and whether its re-derived numbers agree with the
     report's are the platform's to hold (yaaf's review primitive), before this
-    is asked; this holds what is the playbook's: eleven criteria, each judged and
+    is asked; this holds what is the playbook's: thirteen criteria, each judged and
     explained, a pass with no failed criterion, and a summary."""
     try:
         review = json.loads(raw)
@@ -1444,7 +2228,7 @@ def owner_worry(report: dict) -> dict | None:
     said = told[worry["owner"]]
     return {"said": _close(_sentence(said.get("answer") if isinstance(said, dict) else "")),
             "response": _close(_sentence(worry.get("response"))),
-            "label": "What we could not tell" if worry.get("answered") is False
+            "label": "What would tell us" if worry.get("answered") is False
                      else "What the data says"}
 
 
@@ -1457,7 +2241,9 @@ def render(report: dict, reviewed: bool = False) -> str:
     by = claims_by_id(report)
     w = report["window"]
     a = report["answer"]
-    out = [f"# Amazon advertising audit — {report.get('account') or 'the account'}", "",
+    deck = report.get("deck") if isinstance(report.get("deck"), dict) else {}
+    name = deck.get("title") or report.get("account") or "the account"
+    out = [f"# Amazon advertising audit — {name}", "",
            f"{w['start']} to {w['end']}"
            + (f" · {report['marketplace']}" if report.get("marketplace") else "")
            + f" · {report['account_type']} account", ""]
@@ -1476,11 +2262,22 @@ def render(report: dict, reviewed: bool = False) -> str:
                 f"**{worry['label']}:** {worry['response']}", ""]
     out += ["## Your business", "", report["business"]["portrait"].strip(), ""]
     econ = report["economics"]
-    out += ["## What you can afford to pay for a sale", "",
-            "| Campaign job | ACoS today | Affordable | How we know |", "|---|---|---|---|"]
+    # When the owner gave his own target, the page judges against it and says
+    # nothing about what a sale could cost him.
+    owned = any(isinstance(b, dict) and b.get("owner") is not None for b in econ["bands"])
+    quiet = any(d.get("topic") == "product_cost" for d in directives(report, "avoid"))
+    out += (["## Your target, beside today", "",
+             "| Campaign job | ACoS today | Your target | Note |", "|---|---|---|---|"] if owned
+            else ["## ACoS today, beside the range we judge it by", "",
+                  "| Campaign job | ACoS today | Range | How we know |", "|---|---|---|---|"]
+            if quiet
+            else ["## What you can afford to pay for a sale", "",
+                  "| Campaign job | ACoS today | Affordable | How we know |", "|---|---|---|---|"])
     for b in econ["bands"]:
-        out.append(f"| {b['job']} | {_pct(b['today_acos'])} | {_pct(b['affordable_acos'])} | "
-                   f"{b['basis']} |")
+        # In his table, a row that is not his target says whose it is.
+        ours = " (our range, not your target)" if owned and b.get("owner") is None else ""
+        out.append(f"| {b['job']} | {_pct(b['today_acos'])} | {_pct(b['affordable_acos'])}{ours} "
+                   f"| {b['basis']} |")
     out.append("")
     if econ.get("note"):
         out += [econ["note"], ""]
@@ -1521,9 +2318,11 @@ def render(report: dict, reviewed: bool = False) -> str:
         out += [f"- **{x['what']}** {x['checked']}" for x in report["leave_alone"]]
         out.append("")
     if report.get("not_covered"):
-        out += ["## Not covered", ""]
-        out += [f"- **{x.get('title') or x['area']}.** {x['why']}"
-                + (f" Would answer it: {x['would_answer']}." if x.get("would_answer") else "")
+        # A gap is never printed as a gap: it is what would let us see more.
+        out += ["## What would let us see more", ""]
+        out += [f"- **{x.get('title') or x['area']}.** {_close(_sentence(x['why']))}"
+                + (f" What would answer it: {_lower(_sentence(x['would_answer']))}."
+                   if x.get("would_answer") else "")
                 for x in report["not_covered"]]
         out.append("")
     if report.get("assumptions") or report.get("owner_inputs"):
@@ -1566,8 +2365,8 @@ def _contract() -> str:
         'and no claims if the data cannot tell)},',
         ' "business": {"portrait", "claims": [...]},',
         ' "economics": {"bands": [{"job": "all"|"defend"|"acquire"|"conquest"|"launch", '
-        '"today_acos": %, "affordable_acos": % or [low, high], "basis"}], "claims": [...], '
-        '"note"},',
+        '"today_acos": %, "affordable_acos": % or [low, high], "basis", "owner" (his own '
+        'target)}], "claims": [...], "note"},',
         ' "chapters": [{"title", "takeaway", "claims": [...]}],',
         ' "claims": [{"id": "C1", "kind": "fix"|"opportunity"|"risk"|"works"|"context"|'
         '"forecast", "area": <an area above>, "statement", "monthly_usd": number|null, '
@@ -1583,10 +2382,16 @@ def _contract() -> str:
         '"value", "of"}, "stop_rule", "stop": {"metric", "op", "value", "then": undo|pause, '
         '"min_clicks", "min_orders"}, "set": {"field", "from", "to"}, "schedule": '
         f'{{"off_weeks"}} (test), "claims": [...], "tier": 0 (do now) | {tiers}}}],',
-        ' "story": the one page and the presentation (skill ppc-story): {"headline", '
-        '"accent", "lede", "numbers", "points", "leaks", "worry", "keep", "plan", '
-        '"callouts", "asks"}, each part that states a number naming its claims; grade 10 '
-        'or under.',
+        ' "profile": {' + ", ".join(f"{k}: {'|'.join(v)}" for k, v in PROFILE_DIMS.items())
+        + '}, each {"value" (lifecycle: a list), "claims" | "owner"}: how the seller makes '
+        'money; it picks the deck\'s slides,',
+        ' "directives": [{"owner": <owner_inputs index>, "kind": '
+        + "|".join(DIRECTIVE_KINDS) + ', "says", + range|topic|terms|area|goal}]: every '
+        'answer the owner gave, binding on every page,',
+        ' "deck": the presentation and the one page (skill ppc-story): {"title", "headline", '
+        '"accent", "lede", "told", "read", "slides": [{"id", "slot", "title", "sub", '
+        '"exhibit", "takeaways", "tier", "claims", "source"}], "plan", "asks", "gaps"}. '
+        'Missing data changes the story (gaps); no page prints a gap.',
         ' An Amazon change carries set, check.metric/op/value and stop as data: the '
         'fields, metrics and values are in skill ppc-execution-plan.',
         ' "playbook": {"strategy": {"primary": <strategy id>|null, "also": [≤2 strategy '
@@ -1605,7 +2410,7 @@ def _contract() -> str:
         "Every field a claim cites must be Amazon's or computed from Amazon's alone "
         "(yaaf.ppc.fields); a value typed into a platform (target/max ACoS, tags, bid rules, "
         "cost of goods, margin) is refused wherever it appears. The owner's own answers are "
-        "owner_inputs, labelled as theirs.",
+        "owner_inputs, labelled as theirs, each recorded as a directive.",
         "PLAYBOOK. For each tactic: is its situation in the data, and has the account "
         "acted on it? Every verdict but not_applicable and not_assessed names a claim on "
         "the account's data (receipt or platform pull) of a fitting kind: working: works; "
@@ -1614,10 +2419,8 @@ def _contract() -> str:
         "for a tactic the data cannot reach; for one it can, add tried (what you asked, "
         "what came back). why, tried, fit_why and the worry response are one line. A "
         "strategy needs a tactic judged in use that serves it; fit is matches or conflicts "
-        "only with a strategy and goal_owner. Tactics (id: the strategies it "
-        "serves, each written s.<name>): "
-        + "; ".join(f"{t.key}: {', '.join(s[2:] for s in t.strategies)}" for t in PB.TACTICS)
-        + ".",
+        "only with a strategy and goal_owner. Tactics (skill ppc-playbook says which "
+        "strategies each serves): " + ", ".join(t.key for t in PB.TACTICS) + ".",
     ])
 
 

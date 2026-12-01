@@ -47,8 +47,18 @@ Write a five-line portrait before touching campaigns. An audit that gets this
 wrong gets everything wrong: a 45% ACoS is a crisis for a $15 durable gadget
 and timid for a vitamin with a 40% reorder rate.
 
+Then write the `profile` (`ppc-story`): purchase cycle, consideration,
+catalogue shape, fulfilment, lifecycle, seasonality, each resting on claims or
+on the owner's answer. It decides which slides the deck holds and where the
+analysts hunt for insights: a rug seller and a vitamin brand get different
+audits. Put it in the read-back so the owner can correct it.
+
 ### 2. Decide what good looks like for THIS account (`ppc-business-economics`)
-Derive the yardstick, do not borrow it:
+**If the owner gave his own ACoS or TACoS target, that is the yardstick.**
+Record it as a `target` directive; every band and every chart reads against
+it. If he asked you not to discuss cost, derive nothing from cost and print
+nothing about it (an `avoid` directive): the gate refuses cost words on every
+page. Otherwise, derive the yardstick, do not borrow it:
 - first-order break-even ACoS from price, Amazon's fees and returns (product
   cost is not Amazon's data and is not asked for: show the break-even across a
   range of costs, beside the ACoS target the owner gives you);
@@ -107,10 +117,13 @@ Every recommendation becomes Amazon changes with today's value, the new value
 and why that number, which week it happens, what to look at on which day,
 what result to expect, and the rule that turns it off if it fails.
 
-### 8. Write the story and have it reviewed (`ppc-story`, `ppc-review-rubric`)
-Front-load the three things worth the most money and the one thing to leave
-alone. Then the reviewer, a different seat, tries to break it against the
-rubric. The audit stays a draft until it passes.
+### 8. Write the deck and have it reviewed (`ppc-story`, `ppc-review-rubric`)
+The deck follows a fixed spine: what he told us, our read, then business,
+media and opportunities. The obvious fixes share one cleanup slide; at least
+three insight slides lead. Then the reviewer, a different seat, tries to break
+it against the rubric, reading it as the owner would: did we follow him, and
+did we tell him anything he did not know? The audit stays a draft until it
+passes.
 
 ## Questions only the owner can answer
 
@@ -134,9 +147,20 @@ seconds to answer, and each changes what the audit says:
    does not reorder the findings: those stay ranked by money.
 
 Do not ask for product cost (it is hard to answer, and the audit ends up
-turning on it: show break-even across a range instead), for stock or inbound
-inventory (read it from the inventory data), or for what has been tried before
-(nobody can list it; the change history shows the last 90 days).
+turning on it), or for what has been tried before (nobody can list it; the
+change history shows the last 90 days). Ask for stock only when the seller
+ships it himself: Amazon's inventory data covers FBA stock only, and for a
+merchant-fulfilled seller his answer is the only source.
+
+**Every answer binds the audit.** Record each one in `owner_inputs` and as a
+directive (`ppc-story`): what it requires and what it forbids. Then read them
+back to him in one message, with the profile, before the analysts start:
+"here is how I will apply your answers, and how I understand your business".
+He corrects it, or it stands. The gate checks every page against the
+directives: a cost word after he said no cost, a launch he called expected in
+the headline, a stock finding against the stock he told you he holds. If the
+data seriously contradicts what he said, ask him once, neutrally. Never argue
+with him in the report.
 
 Ask the chairman
 early, in one message, with `ask_chairman`: at most five questions, each with
@@ -167,3 +191,8 @@ empty, say what you asked and what came back (for a playbook tactic, that is
 verdict `not_assessed` with `tried`; never `not_applicable`). Never fill a gap from general
 knowledge of "typical" accounts. Category benchmarks are context for the
 reader, never evidence about this account.
+
+On the deck, a gap is never printed: no "not enough data", no "n/a", no empty
+chart. Missing or thin data changes the story: answer it another way, widen
+the lens, fold it into another slide, leave it out, or turn it into an ask.
+Record which in `deck.gaps` (`ppc-story`).

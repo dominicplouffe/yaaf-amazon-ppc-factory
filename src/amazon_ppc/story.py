@@ -1,10 +1,12 @@
-"""The audit's story as one page and as a presentation, from `story` alone.
+"""The audit's story as one page and as a presentation, from `deck` alone.
 
-The crew writes the story in the report: a headline, the numbers that matter,
-what happened, the leaks, the answer to the owner's worry, what to keep, the
-plan and the questions for the owner, each part naming the claims its numbers
-come from, at a reading grade the gate holds to 10. This module only lays it
-out, so neither page can say what the report does not:
+The crew writes the deck in the report: what the owner told us and what we did
+with it, our read, then three chapters (business, media, opportunities) of
+slides, each one claim, one exhibit and its takeaways, naming the claims its
+numbers come from, then the plan and the questions for the owner. A report
+written before the deck carries `story` instead, and still renders from it.
+This module only lays them out, so neither page can say what the report does
+not:
 
 * **The one page** (`ppc-story.html`): an infographic read top to bottom in a
   minute.
@@ -21,7 +23,7 @@ from __future__ import annotations
 import html
 import re
 
-from amazon_ppc.contract import owner_worry
+from amazon_ppc.contract import CHAPTER_TITLES, CHAPTERS, SLOTS, owner_worry
 
 
 # ── tokens ──────────────────────────────────────────────────────────────────────
@@ -198,10 +200,67 @@ def scale(chart: dict, width: int = 1000) -> str:
     return "".join(out) + "</svg>"
 
 
+def trend(chart: dict, width: int = 1000) -> str:
+    """A run of values over time as columns, oldest first, the first and last
+    and the highest labelled; nothing interpolated."""
+    pts = chart["points"]
+    unit = chart.get("unit", "")
+    vmax = max(p["value"] for p in pts) or 1
+    pad_l, pad_t, h_plot, h = 10, 44, 220, 300
+    n = len(pts)
+    slot = (width - 2 * pad_l) / n
+    bw = max(slot * 0.62, 2)
+
+    def fmt(v):
+        if unit == "%":
+            return f"{v:.0f}%"
+        if unit == "$":
+            return f"${v / 1e6:.2f}M" if v >= 1e6 else f"${v / 1e3:.0f}k" if v >= 1e4 \
+                else f"${v:,.0f}"
+        return f"{v:,.0f}" if v >= 100 else f"{v:g}"
+
+    top_i = max(range(n), key=lambda i: pts[i]["value"])
+    show = {0, n - 1, top_i}
+    step = max(1, n // 8)
+    out = [f'<svg viewBox="0 0 {width} {h}" width="100%" role="img" aria-label="{_e(chart["title"])}">',
+           f'<line x1="{pad_l}" y1="{pad_t + h_plot}" x2="{width - pad_l}" y2="{pad_t + h_plot}" '
+           f'stroke="var(--axis)"/>']
+    for i, p in enumerate(pts):
+        x = pad_l + i * slot + (slot - bw) / 2
+        bh = h_plot * p["value"] / vmax
+        tone = TONE[p.get("tone", "base")] if p.get("tone") in TONE else TONE["base"]
+        out.append(_bar(x, pad_t + h_plot - bh, bw, max(bh, 0.5), tone,
+                        f"{p['label']}: {fmt(p['value'])}"))
+        if i in show:
+            out.append(f'<text x="{x + bw / 2:.1f}" y="{pad_t + h_plot - bh - 10:.1f}" '
+                       f'text-anchor="middle" font-size="20" font-weight="800" '
+                       f'fill="var(--ink)">{_e(fmt(p["value"]))}</text>')
+        if i % step == 0 or i == n - 1:
+            out.append(f'<text x="{x + bw / 2:.1f}" y="{pad_t + h_plot + 30}" text-anchor="middle" '
+                       f'font-size="17" fill="var(--ink-2)">{_e(p["label"])}</text>')
+    return "".join(out) + "</svg>"
+
+
+def table(spec: dict) -> str:
+    hl = spec.get("highlight")
+    head = "".join(f"<th>{_e(c)}</th>" for c in spec["columns"])
+    rows = "".join(
+        f'<tr{" class=hl" if i == hl else ""}>' + "".join(f"<td>{_e(c)}</td>" for c in r)
+        + "</tr>" for i, r in enumerate(spec["rows"]))
+    return f'<table class="tbl"><thead><tr>{head}</tr></thead><tbody>{rows}</tbody></table>'
+
+
+def kpis(spec: dict) -> str:
+    items = spec["items"]
+    return (f'<div class="kgrid" style="--n:{len(items)}">'
+            + "".join(_number(n) for n in items) + "</div>")
+
+
 def chart(spec: dict | None) -> str:
     if not isinstance(spec, dict):
         return ""
-    draw = {"bars": bars, "split": split, "scale": scale}[spec["kind"]]
+    draw = {"bars": bars, "split": split, "scale": scale, "trend": trend, "table": table,
+            "kpis": kpis}[spec["kind"]]
     return f'<div class="chart"><h3>{_e(spec["title"])}</h3>{draw(spec)}</div>'
 
 
@@ -352,7 +411,10 @@ def _point_body(p: dict) -> str:
     if len(charts) == 2:
         return (f'<div class="grid2"><div class="card">{chart(charts[0])}{note}</div>'
                 f'<div class="card">{chart(charts[1])}{big}</div></div>')
-    return f'<div class="card">{chart(charts[0]) if charts else ""}{big}{note}</div>'
+    inner = f'{chart(charts[0]) if charts else ""}{big}{note}'
+    # A point with nothing to draw says its piece in its title and sub: an
+    # empty card is a bug the owner sees.
+    return f'<div class="card">{inner}</div>' if inner else ""
 
 
 def _plan(steps: list[dict], cls: str = "plan") -> str:
@@ -387,7 +449,7 @@ def _fallback(report: dict, reviewed: bool, what: str) -> str:
             'existed. The full report is in ppc-audit.md.</p></body></html>')
 
 
-def page(report: dict, reviewed: bool = False) -> str:
+def _story_page(report: dict, reviewed: bool = False) -> str:
     story = report.get("story")
     if not isinstance(story, dict):
         return _fallback(report, reviewed, "story")
@@ -548,7 +610,7 @@ def _slide(n, total, sec, title, body, report, reviewed, lede="", cls="", h1="")
             f'{led}<div class="body">{body}</div>{foot}</div></section>')
 
 
-def presentation(report: dict, reviewed: bool = False) -> str:
+def _story_presentation(report: dict, reviewed: bool = False) -> str:
     story = report.get("story")
     if not isinstance(story, dict):
         return _fallback(report, reviewed, "presentation")
@@ -586,7 +648,8 @@ def presentation(report: dict, reviewed: bool = False) -> str:
                        f'“{_e(said["said"])}”</div><p>{_e(worry["why"])}</p></div>{right}', "", ""))
     calls = story.get("callouts") or []
     if calls:
-        slides.append(("Before you spend more", calls[0]["text"],
+        # The callouts carry their own words; the title must not repeat them.
+        slides.append(("Before you spend more", "Before you spend more.",
                        f'<div class="calls" style="--n:{len(calls)}">' + "".join(
                            f'<div class="s {_e(c.get("tone", "good"))}"><div class="big '
                            f'{_e(c.get("tone", "good"))}">{_e(c["big"])}</div><div class="t">'
@@ -616,3 +679,216 @@ def presentation(report: dict, reviewed: bool = False) -> str:
     return (f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" '
             f'content="width=device-width, initial-scale=1"><title>{acct} ad audit</title>'
             f'<style>{_units(DECK_CSS, 19.2)}</style></head><body>{"".join(rendered)}</body></html>')
+
+
+# ── the deck: chapters of slides fitted to the seller ───────────────────────────
+#
+# A report written since the deck existed carries `deck`: the owner's words read
+# back, "our read", then the three chapters (business, media, opportunities),
+# one claim and one exhibit a slide, then the plan and the asks. Both pages are
+# drawn from it, so they cannot disagree with each other or with the claims.
+
+
+DECK_EXTRA_CSS = """
+.body>.card{flex:1.45}
+.kgrid{display:grid;grid-template-columns:repeat(var(--n),1fr);gap:24u;width:100%}
+.tbl{width:100%;border-collapse:collapse;font-size:26u}
+.tbl th{text-align:left;font-size:17u;text-transform:uppercase;letter-spacing:.1em;color:var(--ink-2);border-bottom:2u solid var(--ink);padding:12u 16u}
+.tbl td{padding:18u 16u;border-bottom:1px solid var(--line)}
+.tbl tr.hl td{background:var(--warn-bg);font-weight:700}
+.tk{flex:.85;list-style:none;display:flex;flex-direction:column;gap:22u}
+.tk li{font-size:30u;line-height:1.35;padding-left:26u;border-left:6u solid var(--blue)}
+.src{color:var(--ink-3)}
+.told{display:grid;grid-template-columns:repeat(var(--n),1fr);gap:28u;width:100%}
+.tcard{background:var(--card);border:1px solid var(--line);border-radius:28u;padding:40u}
+.tcard .tq{font-size:32u;line-height:1.3;font-weight:700}
+.tcard .k{font-size:18u;letter-spacing:.14em;text-transform:uppercase;color:var(--blue);font-weight:800;margin:28u 0 10u}
+.tcard p{font-size:25u;line-height:1.4;color:var(--ink-2)}
+.reads{display:grid;grid-template-columns:repeat(var(--n),1fr);gap:28u;width:100%}
+.rcard{position:relative;overflow:hidden;background:var(--navy);color:#fff;border-radius:28u;padding:44u}
+.rcard .n{font-size:20u;font-weight:800;color:var(--sand);letter-spacing:.14em}
+.rcard h3{font-size:40u;line-height:1.12;font-weight:800;margin:16u 0 18u;letter-spacing:-.02em}
+.rcard p{font-size:25u;line-height:1.4;color:#C9D3E2}
+.agenda{display:grid;grid-template-columns:repeat(3,1fr);gap:44u;width:100%}
+.agenda .dot{width:72u;height:72u;border-radius:50%;background:var(--ink);color:#fff;font-size:30u;font-weight:800;display:flex;align-items:center;justify-content:center}
+.agenda h3{font-size:24u;letter-spacing:.12em;text-transform:uppercase;margin:28u 0 16u}
+.agenda li{font-size:24u;line-height:1.35;color:var(--ink-2);margin-top:12u;list-style:none}
+"""
+
+PAGE_EXTRA_CSS = """
+.kgrid{display:grid;grid-template-columns:repeat(var(--n),1fr);gap:14u}
+.kgrid .kpi{box-shadow:none;border:1px solid var(--line)}
+.tbl{width:100%;border-collapse:collapse;font-size:17u}
+.tbl th{text-align:left;font-size:12u;text-transform:uppercase;letter-spacing:.1em;color:var(--ink-2);border-bottom:2u solid var(--ink);padding:8u 10u}
+.tbl td{padding:11u 10u;border-bottom:1px solid var(--line)}
+.tbl tr.hl td{background:var(--warn-bg);font-weight:700}
+.slidecard{display:grid;grid-template-columns:1.4fr 1fr;gap:28u;align-items:start}
+.tk{list-style:none;display:flex;flex-direction:column;gap:12u}
+.tk li{font-size:18u;line-height:1.45;padding-left:14u;border-left:4u solid var(--blue)}
+.src{font-size:13u;color:var(--ink-3);margin-top:14u}
+.told{display:grid;grid-template-columns:repeat(var(--n),1fr);gap:16u}
+.tcard{background:var(--card);border:1px solid var(--line);border-radius:18u;padding:24u}
+.tcard .tq{font-size:19u;line-height:1.35;font-weight:700}
+.tcard .k{font-size:12u;letter-spacing:.14em;text-transform:uppercase;color:var(--blue);font-weight:800;margin:16u 0 6u}
+.tcard p{font-size:16u;line-height:1.45;color:var(--ink-2)}
+.reads{display:grid;grid-template-columns:repeat(var(--n),1fr);gap:16u}
+.rcard{background:var(--navy);color:#fff;border-radius:18u;padding:26u}
+.rcard .n{font-size:13u;font-weight:800;color:var(--sand);letter-spacing:.14em}
+.rcard h3{font-size:24u;line-height:1.15;font-weight:800;margin:10u 0 10u}
+.rcard p{font-size:16u;line-height:1.45;color:#C9D3E2}
+.ch{font-size:14u;letter-spacing:.16em;text-transform:uppercase;font-weight:800;color:var(--blue);padding:72u 72u 0}
+@container (max-width:760px){.slidecard,.told,.reads{grid-template-columns:1fr!important}}
+"""
+
+
+def _deck_slides(deck: dict) -> list[tuple[str, dict]]:
+    """The content slides in chapter order, each with its chapter."""
+    slides = [s for s in deck.get("slides") or [] if isinstance(s, dict)]
+    return [(ch, s) for ch in CHAPTERS for s in slides if SLOTS.get(s.get("slot"), ("",))[0] == ch]
+
+
+def _deck_head(deck: dict) -> str:
+    text, accent = _e(deck["headline"]), deck.get("accent")
+    if accent:
+        a = _e(accent)
+        text = text.replace(a, f"<em>{a}</em>", 1)
+    return text
+
+
+def _told_cards(deck: dict) -> str:
+    told = deck.get("told") or []
+    return (f'<div class="told" style="--n:{min(len(told), 3)}">' + "".join(
+        f'<div class="tcard"><div class="tq">“{_e(t["says"])}”</div><div class="k">What we did'
+        f'</div><p>{_e(t["we"])}</p></div>' for t in told) + "</div>") if told else ""
+
+
+def _read_cards(deck: dict) -> str:
+    by = {s.get("id"): s for s in deck.get("slides") or [] if isinstance(s, dict)}
+    read = [by[r] for r in deck.get("read") or [] if r in by]
+    return (f'<div class="reads" style="--n:{len(read)}">' + "".join(
+        f'<div class="rcard"><div class="n">{i:02d}</div><h3>{_e(s["title"])}</h3>'
+        f'<p>{_e((s.get("takeaways") or [""])[0])}</p></div>' for i, s in enumerate(read, 1))
+        + "</div>")
+
+
+def _takeaways(s: dict) -> str:
+    return '<ul class="tk">' + "".join(f"<li>{_e(t)}</li>" for t in s.get("takeaways") or []) \
+        + "</ul>"
+
+
+def deck_page(report: dict, reviewed: bool = False) -> str:
+    deck = report["deck"]
+    title = _e(deck["title"])
+    body = [f'<div class="ig"><div class="stripe"></div>',
+            "" if reviewed else f'<div class="draft">{_e(DRAFT)}</div>',
+            f'<header class="hero">{_pattern("rug")}<div class="in"><div class="row">'
+            f'<div class="eyebrow">Amazon advertising audit · {title}</div><div class="when">'
+            f'{_when(report)} · {_e(report.get("marketplace"))}</div></div>'
+            f'<h1>{_deck_head(deck)}</h1><p>{_e(deck["lede"])}</p></div></header>']
+    n = 0
+    if deck.get("told"):
+        n += 1
+        body.append(_section(n, "What you told us.", "Your answers set the rules for this audit.",
+                             _told_cards(deck)))
+    n += 1
+    body.append(_section(n, "Our read.", "What we found that a dashboard would not show you.",
+                         _read_cards(deck)))
+    current = None
+    for ch, s in _deck_slides(deck):
+        if ch != current:
+            current = ch
+            body.append(f'<div class="ch">{_e(CHAPTER_TITLES[ch])}</div>')
+        n += 1
+        body.append(_section(n, s["title"], s["sub"],
+                             f'<div class="card"><div class="slidecard"><div>{chart(s["exhibit"])}'
+                             f'</div>{_takeaways(s)}</div><div class="src">Source: '
+                             f'{_e(s["source"])}</div></div>'))
+    n += 1
+    body.append(_section(n, "The plan.", "Small, safe steps. Every change has a check date and a "
+                         "rule to undo it.", _plan(deck["plan"])))
+    asks = deck.get("asks") or []
+    if asks:
+        body.append(_section("?", f"We need {len(asks)} answer{'s' if len(asks) > 1 else ''} "
+                             "from you.", "Only you can make these calls.",
+                             f'<div class="asks" style="--n:{len(asks)}">' + "".join(
+                                 f'<div class="ask"><div class="n">ANSWER {i}</div>'
+                                 f'<h5>{_e(a["question"])}</h5><p>{_e(a["why"])}</p></div>'
+                                 for i, a in enumerate(asks, 1)) + "</div>"))
+    body.append(f'<footer><div>{_when(report)} · {_e(report.get("marketplace"))}</div>'
+                f'<div style="text-align:right">The full report holds the proof for every '
+                f'number.<br>{"Reviewed" if reviewed else "Draft · not yet reviewed"}</div>'
+                '</footer></div>')
+    return (f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" '
+            f'content="width=device-width, initial-scale=1"><title>{title} ad audit</title>'
+            f'<style>{_px(PAGE_CSS + PAGE_EXTRA_CSS)}</style></head><body>{"".join(body)}'
+            '</body></html>')
+
+
+def _deck_slide(n, total, sec, title, body, report, reviewed, lede="", h1="", source="") -> str:
+    left = f'<span class="src">Source: {_e(source)}</span>' if source else \
+        f'<span>{_when(report)}</span>'
+    foot = (f'<div class="foot">{left}'
+            + ('<span class="d">Draft · not yet reviewed</span>' if not reviewed else "<span></span>")
+            + "</div>")
+    led = f'<p class="lede">{_e(lede)}</p>' if lede else ""
+    return (f'<section class="slide"><div class="in"><div class="top"><span>'
+            f'{_e(report["deck"]["title"])}</span><span><span class="sec">{_e(sec)}</span>'
+            f'&nbsp;·&nbsp;{n:02d} / {total:02d}</span></div><h1 class="{h1}">{_e(title)}</h1>'
+            f'{led}<div class="body">{body}</div>{foot}</div></section>')
+
+
+def deck_presentation(report: dict, reviewed: bool = False) -> str:
+    deck = report["deck"]
+    w = report.get("window") or {}
+    slides: list = []  # (section, title, body, lede, h1, source)
+    if deck.get("told"):
+        slides.append(("What you told us", "You told us. This is what we did with it.",
+                       _told_cards(deck), "", "m", ""))
+    slides.append(("Our read", deck["headline"], _read_cards(deck), deck["lede"], "m", ""))
+    content = _deck_slides(deck)
+    cols = []
+    for i, ch in enumerate(CHAPTERS, 1):
+        titles = [s["title"] for c, s in content if c == ch][:5]
+        if titles:
+            cols.append(f'<div><div class="dot">{i}</div><h3>{_e(CHAPTER_TITLES[ch])}</h3><ul>'
+                        + "".join(f"<li>{_e(t)}</li>" for t in titles) + "</ul></div>")
+    slides.append(("What we looked at", "Your business, your ads, then where to grow.",
+                   f'<div class="agenda">{"".join(cols)}</div>', "", "m", ""))
+    for ch, s in content:
+        slides.append((CHAPTER_TITLES[ch], s["title"],
+                       f'<div class="card">{chart(s["exhibit"])}</div>{_takeaways(s)}',
+                       s["sub"], "m" if len(s["title"]) > 44 else "", s["source"]))
+    asks = deck.get("asks") or []
+    chips = ("<div class='asks'>" + "".join(
+        f'<span class="chip">{icon("question")}<span><b>{i}.</b> {_e(a["question"])}</span></span>'
+        for i, a in enumerate(asks, 1)) + "</div>") if asks else ""
+    slides.append(("Next steps", "The plan." if not asks else "The plan, and what we need from you.",
+                   f'<div style="width:100%">{_plan(deck["plan"])}{chips}</div>', "", "", ""))
+    total = len(slides) + 1
+    cover = (f'<section class="slide cover">{_pattern("c1")}<div class="in"><div class="eb">'
+             f'Amazon advertising audit · {_e(deck["title"])}</div><h1>{_deck_head(deck)}</h1>'
+             f'<p class="lede">{_e(deck["lede"])}</p><div class="meta"><div>Period<b>'
+             f'{_e(w.get("start"))} to {_e(w.get("end"))}</b></div><div>Marketplace<b>'
+             f'{_e(report.get("marketplace"))}</b></div><div>Status<b>'
+             f'{"Reviewed" if reviewed else "Draft, not yet reviewed"}</b></div></div></div>'
+             '<div class="stripe"></div></section>')
+    rendered = [cover] + [_deck_slide(i, total, sec, title, body, report, reviewed, lede, h1, src)
+                          for i, (sec, title, body, lede, h1, src) in enumerate(slides, 2)]
+    return (f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" '
+            f'content="width=device-width, initial-scale=1"><title>{_e(deck["title"])} ad audit'
+            f'</title><style>{_units(DECK_CSS + DECK_EXTRA_CSS, 19.2)}</style></head><body>'
+            f'{"".join(rendered)}</body></html>')
+
+
+def page(report: dict, reviewed: bool = False) -> str:
+    """The one page: from the deck, or from a report's older `story`."""
+    if isinstance(report.get("deck"), dict):
+        return deck_page(report, reviewed)
+    return _story_page(report, reviewed)
+
+
+def presentation(report: dict, reviewed: bool = False) -> str:
+    """The presentation: from the deck, or from a report's older `story`."""
+    if isinstance(report.get("deck"), dict):
+        return deck_presentation(report, reviewed)
+    return _story_presentation(report, reviewed)

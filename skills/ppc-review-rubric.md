@@ -1,6 +1,6 @@
 ---
 name: ppc-review-rubric
-description: Load when reviewing a draft Amazon PPC audit (reviewer seats). The eleven-criterion "$60k test" rubric, how to re-derive load-bearing numbers from receipts and scripts, and how to publish ppc-audit-review.json. The audit stays a draft until a review passes.
+description: Load when reviewing a draft Amazon PPC audit (reviewer seats). The thirteen-criterion "$60k test" rubric, how to re-derive load-bearing numbers from receipts and scripts, and how to publish ppc-audit-review.json. The audit stays a draft until a review passes.
 ---
 
 # Reviewing an audit: the $60k test
@@ -20,7 +20,7 @@ is in the top three, the economics page or a scale tier):
 3. Record what you got. A difference over 5% (or over the claim's own stated
    range) fails the claim.
 
-## Grade the eleven criteria
+## Grade the thirteen criteria
 
 Each is `pass`, `fail` or `n/a` (with why n/a), with a note saying what you
 checked.
@@ -28,7 +28,7 @@ checked.
 | id | Criterion | Fails when |
 |---|---|---|
 | R1 | **Knows the business** | No portrait; consumable/durable, seller/vendor, top products or lifecycle wrong or missing |
-| R2 | **Right yardstick** | ACoS judged against a benchmark or a single number instead of this business's break-even, lifetime value and campaign job; repeat/S&S data available but ignored |
+| R2 | **Right yardstick** | The owner gave a target and it is not the yardstick; with none given, ACoS judged against a benchmark or a single number instead of this business's break-even, lifetime value and campaign job; repeat/S&S data available but ignored |
 | R3 | **Traceable** | A number without a receipt and script; a non-Amazon field; an assumption presented as data |
 | R4 | **Statistically sound** | "Dead"/"waste" without enough clicks for that product's conversion rate; no recent-vs-prior check; attribution lag ignored; confounders (stock, price, Buy Box, deals, season) not checked |
 | R5 | **Incremental** | Branded / retargeting sales treated as growth; no new-to-brand view where data exists |
@@ -36,8 +36,17 @@ checked.
 | R7 | **Sees the constraints** | Spend increases on products without stock cover; returns, Buy Box, price or rating gaps ignored |
 | R8 | **Executable** | A recommendation without entity, today's value, new value, why that number, week, check-in and stop rule; manual bid changes on an account the owner says a tool bids for, with nothing said about how they survive it |
 | R9 | **Honest** | Padding; a healthy area not said to be healthy; a tier filled beyond the evidence; not-covered areas missing |
-| R10 | **Tells a story** | No front-loaded answer; chapters without a takeaway; jargon instead of plain English; the owner named what worries them most (`owner_inputs`) and `answer.worry` does not answer it from the data; `story` (the one page and the presentation) shows a number, a cause or a size its claims do not, or a chart whose values differ from its claims |
+| R10 | **Tells a story** | No front-loaded answer; chapters without a takeaway; jargon instead of plain English; the owner named what worries them most (`owner_inputs`) and `answer.worry` does not answer it from the data; `deck` (the presentation and the one page) shows a number, a cause or a size its claims do not, a chart whose values differ from its claims, or one fact with two numbers |
 | R11 | **Reads the playbook** | A tactic called working or not working without a before and after (or a comparison inside the account) that survives stock, price, Buy Box, deals and season; "in use" read from a snapshot when the change history was available; a missed tactic whose situation is not in the data; a strategy the tactics in use do not add up to; a tactic marked not applicable or not assessed when the data to judge it was there; `goal_owner` pointing at an answer that does not state what the owner wants |
+
+| R12 | **Follows the owner** | An answer in `owner_inputs` not recorded as a directive, or recorded as a weaker one than he gave ("don't talk about cost" as a note); the read-back missing from `deck.told`; a finding that argues with what he said instead of asking him once; his target replaced by one the audit derived; the profile contradicting what he said about his business |
+| R13 | **Tells him something new** | Read `deck.read` and the finding slides as the owner: would he, or a competent in-house PPC manager, already know it from the console? Fails when fewer than three findings are news, when the obvious is dressed as insight (a high-ACoS campaign, zero-order terms, missing negatives), or when the deck is a vitamin brand's story fitted onto a business that does not work that way |
+
+For R12, take each `owner_inputs` answer and find its directive, then search
+the pages for what it forbids, in other words than the gate's list: the gate
+catches "margin"; you catch "what each rug leaves you". For R13, cover the
+claim text and read only the slide titles: name, for each, who could have
+found it in ten minutes. Return the audit if the answer is "anyone".
 
 For R11, open `playbook` in the audit and take the verdicts worth the most
 first. For each `working` and `not_working`, re-run the test its claim names.
@@ -76,5 +85,5 @@ once your reading agrees. `plugin_describe` shows this shape too.
 The platform refuses a review of a version that is not the latest audit, a
 review by a seat that published that audit's exact content, a `pass` that
 skips a load-bearing claim, and a `pass` whose number is more than 5% from the
-audit's own. Then it checks the rubric: all eleven criteria judged, and no `pass`
+audit's own. Then it checks the rubric: all thirteen criteria judged, and no `pass`
 with a failed one.
