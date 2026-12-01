@@ -46,8 +46,8 @@ on averages overspend. For each pool fit how sales respond to spend:
   traffic is largely non-incremental (`ppc-incrementality`); state the factors
   used.
 - For acquisition pools in a repeat-purchase business, also report the
-  lifetime value of the new customers bought (NTB share × lifetime
-  contribution). A tier can fail at today's ACoS and pass on payback; say
+  12-month sales of the new customers bought (NTB share × lifetime
+  sales). A tier can fail at today's ACoS and pass over those sales; say
   both, so the owner chooses.
 
 ## 4. Prove the forecast

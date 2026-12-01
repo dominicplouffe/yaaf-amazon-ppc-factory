@@ -199,10 +199,10 @@ def build(report: dict, reviewed: bool = False) -> bytes:
             f"{worry['response']}")).font = _font()
         r += 1
     r += 3
-    _header(ws, r, ["Campaign job", "ACoS today (%)", "Affordable (%)", "How we know"])
+    _header(ws, r, ["Campaign job", "ACoS today (%)", "Target (%)", "How we know"])
     for b in report["economics"]["bands"]:
         r += 1
-        aff = b["affordable_acos"]
+        aff = b.get("target_acos", b.get("affordable_acos"))
         ws.append([b["job"], b["today_acos"],
                    f"{aff[0]}–{aff[1]}" if isinstance(aff, list) else aff, b["basis"]])
         _wrap(ws, r, 4)

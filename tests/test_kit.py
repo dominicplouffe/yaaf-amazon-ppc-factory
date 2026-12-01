@@ -37,20 +37,19 @@ def test_small_samples_are_shrunk_and_given_an_interval():
     assert kit.prob_rate_below(0, 60, 0.05, 0.10, 20) > 0.9  # Beta(2, 78) below 5%
 
 
-def test_lifetime_value_can_carry_acquisition_past_first_order_break_even():
+def test_repeat_sales_let_acquisition_run_past_the_first_order_acos():
+    """In sales and ACoS only: the kit knows no fee, cost or margin."""
     from amazon_ppc import ppckit as kit
 
-    first = kit.first_order_break_even(30, 4.5, 5.2, product_cost=6.0)
-    assert first["break_even_acos"] == pytest.approx((30 - 4.5 - 5.2 - 6.0) / 30, abs=1e-3)
-    unknown = kit.first_order_break_even(30, 4.5, 5.2)
-    assert [r["cost_share"] for r in unknown["by_cost_share"]] == list(kit.COST_SHARES)
-    subscriber = kit.lifetime_value(first["contribution"], 12.0, monthly_churn=0.05)
-    ceiling = kit.ltv_acos_ceiling(subscriber["lifetime_contribution"], 30)
-    assert ceiling > 1.0  # a subscription vitamin can afford more than 100% ACoS
-    one_off = kit.lifetime_value(first["contribution"], 12.0)
-    assert kit.ltv_acos_ceiling(one_off["lifetime_contribution"], 30) == \
-        pytest.approx(first["break_even_acos"], abs=1e-3)
-    assert kit.payback_months(40, 14.3, 12.0) == pytest.approx((40 - 14.3) / 12)
+    subscriber = kit.lifetime_sales(30, 27, monthly_churn=0.05)
+    assert subscriber["lifetime_sales"] > 3 * 30
+    # 90% on the first order is under 30% over what a subscriber buys in a year
+    assert kit.lifetime_acos(0.90, 30, subscriber["lifetime_sales"]) < 0.30
+    assert kit.first_order_acos_for(0.30, 30, subscriber["lifetime_sales"]) > 0.90
+    one_off = kit.lifetime_sales(30, 27)
+    assert one_off["lifetime_sales"] == 30
+    assert kit.lifetime_acos(0.31, 30, one_off["lifetime_sales"]) == pytest.approx(0.31)
+    assert not hasattr(kit, "first_order_break_even") and not hasattr(kit, "payback_months")
 
 
 def test_bid_and_budget_math():

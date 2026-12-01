@@ -32,7 +32,7 @@
    {
     "job": "acquire",
     "today_acos": 31,
-    "affordable_acos": [
+    "target_acos": [
      70,
      110
     ],
@@ -92,7 +92,7 @@
    "kind": "context",
    "area": "economics",
    "confidence": "high",
-   "statement": "An order earns $20 after Amazon's fees before product cost.",
+   "statement": "Orders average $30, and 41% of buyers reorder within 12 months.",
    "evidence": [
     {
      "fields": [
@@ -110,7 +110,7 @@
    "area": "lifetime_value",
    "confidence": "medium",
    "monthly_usd": 6400,
-   "statement": "Customers reorder: acquisition can afford about 90% ACoS.",
+   "statement": "Customers reorder: 90% ACoS on a first order is 30% ACoS over a buyer's 12 months of sales.",
    "evidence": [
     {
      "fields": [
@@ -122,7 +122,7 @@
     }
    ],
    "test": {
-    "method": "repeat-rate model, per ASIN, \u00b130% sensitivity",
+    "method": "repeat-rate model, per ASIN, ±30% sensitivity",
     "result": "ceiling 70-110%"
    },
    "falsifier": "repeat rate under 20% on the next quarter's cohort",
@@ -410,8 +410,8 @@
   ],
   "asks": [
    {
-    "question": "What does a product cost you?",
-    "why": "It sets your real break-even."
+    "question": "What ACoS do you want to run at?",
+    "why": "It sets the range we judge every campaign by."
    }
   ]
  },
@@ -532,7 +532,7 @@
  "owner_inputs": [
   {
    "question": "What are you optimising for this year?",
-   "answer": "Growth in new customers, at break-even on the first order."
+   "answer": "Growth in new customers; a higher ACoS to win them is fine."
   },
   {
    "question": "What is the one thing about the account that worries you most?",
@@ -591,7 +591,7 @@
    {
     "id": "t.profit_targets",
     "verdict": "not_applicable",
-    "why": "The two products earn within $1 of each other after Amazon's fees"
+    "why": "The two products run within 2 points of ACoS of each other"
    },
    {
     "id": "t.expand_keywords",

@@ -57,7 +57,7 @@ class Tactic:
 
 
 STRATEGIES: tuple[Strategy, ...] = (
-    Strategy("s.profitability", "Grow profitably inside an ACoS target",
+    Strategy("s.profitability", "Hold an ACoS target while sales grow",
              "Hold advertising to a cost-of-sale goal while sales grow, product by product."),
     Strategy("s.efficiency", "Cut waste and tighten efficiency",
              "Stop paying for clicks that do not buy, and make every campaign controllable."),
@@ -102,24 +102,23 @@ TACTICS: tuple[Tactic, ...] = (
            "wasted spend as a share of spend falling after the cuts, with sales holding",
            helps=("targeting", "change_history")),
     Tactic("t.bid_to_target", "Bid each target toward its ACoS goal",
-           "a target's ACoS sits above or below what its product can afford",
+           "a target's ACoS sits above or below the goal for its job",
            "lower or raise its bid toward the goal",
            ("s.profitability", "s.efficiency"), ("targeting",),
-           "targeting report: ACoS by target against the affordable ACoS for its job",
+           "targeting report: ACoS by target against the ACoS goal for its job",
            "bid changes in the change history that move against each target's ACoS; "
            "targets clustered near one ACoS",
            "targets that were bid down holding their sales, and targets bid up adding sales "
            "at or under the goal",
            helps=("change_history", "product_economics")),
-    Tactic("t.profit_targets", "Set ACoS goals from product margin",
-           "what an order earns after fees differs between products",
-           "give each product its own ACoS goal from its margin",
-           ("s.profitability",), ("product_economics", "ad_performance"),
-           "fees and price by product: the spread of what an order earns after Amazon",
-           "ACoS by product that follows what each can afford, not one account-wide number",
-           "ad spend on each product at or under the break-even its fees allow, across "
-           "the range of product costs",
-           helps=("returns", "catalog")),
+    Tactic("t.profit_targets", "Set ACoS goals by product",
+           "products differ widely in price, conversion or how often buyers return",
+           "give each product or product group its own ACoS goal",
+           ("s.profitability",), ("ad_performance", "catalog"),
+           "ACoS, conversion and price by product: the spread between products",
+           "ACoS by product that follows a goal set for it, not one account-wide number",
+           "each product's ad spend at or under its own ACoS goal while its sales hold",
+           helps=("repeat_purchase", "total_sales")),
     Tactic("t.harvest", "Harvest converting search terms",
            "a search term converts in an automatic, broad or phrase campaign",
            "move it to exact match with its own bid and negate it where it came from",
@@ -220,7 +219,7 @@ TACTICS: tuple[Tactic, ...] = (
            ("s.conquest",), ("targeting",),
            "competitors' price and rating beside the brand's own, from the catalog",
            "product targets on products the brand does not sell",
-           "those targets selling at an ACoS the acquisition job can afford",
+           "those targets selling at or under the ACoS goal for acquisition",
            helps=("competitors", "catalog", "new_to_brand")),
     Tactic("t.conquest_terms", "Push share on category terms",
            "the brand's share of a category term is low",
@@ -494,7 +493,7 @@ def _bid_to_target(ctx: K.Context):
                   f"{K._pct(ctx.acos)} ACoS, and {hot_spend / total:.0%} "
                   f"({K._money(hot_spend)}) sits above it."),
         confirm="The account's own ACoS stands in for a goal here: judge each target "
-                "against what its product can afford. Bid changes in the change history "
+                "against the ACoS goal for its job. Bid changes in the change history "
                 "say whether anyone is bidding to a goal; one snapshot of bids cannot.",
         tables=("targets", "campaigns"),
         rows=[{"target": t["text"], "match_type": t["match_type"],
@@ -745,8 +744,8 @@ def _conquest_products(ctx: K.Context):
                 "missing from it (no sales, a parent of variations) may still be the "
                 "brand's own: check the listed products against the catalog before "
                 "calling this conquest. Whether a targeted product is weaker (higher price, lower rating) is in "
-                "the catalog and offers data, not here. Judge the ACoS against what "
-                "acquisition can afford, not the account's average.",
+                "the catalog and offers data, not here. Judge the ACoS against the "
+                "goal for acquisition, not the account's average.",
         tables=("targets", "products", "campaigns"),
         rows=sorted(rows, key=lambda x: -x["spend"]))
 

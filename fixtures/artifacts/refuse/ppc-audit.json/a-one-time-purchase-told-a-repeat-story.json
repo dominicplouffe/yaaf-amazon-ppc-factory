@@ -32,7 +32,7 @@
    {
     "job": "acquire",
     "today_acos": 31,
-    "affordable_acos": [
+    "target_acos": [
      70,
      110
     ],
@@ -93,7 +93,7 @@
    "kind": "context",
    "area": "economics",
    "confidence": "high",
-   "statement": "An order earns $20 after Amazon's fees before product cost.",
+   "statement": "Orders average $30, and 41% of buyers reorder within 12 months.",
    "evidence": [
     {
      "fields": [
@@ -111,7 +111,7 @@
    "area": "lifetime_value",
    "confidence": "medium",
    "monthly_usd": 6400,
-   "statement": "Customers reorder: acquisition can afford about 90% ACoS.",
+   "statement": "Customers reorder: 90% ACoS on a first order is 30% ACoS over a buyer's 12 months of sales.",
    "evidence": [
     {
      "fields": [
@@ -380,7 +380,7 @@
  "owner_inputs": [
   {
    "question": "What are you optimising for this year?",
-   "answer": "Growth in new customers, at break-even on the first order."
+   "answer": "Growth in new customers; a higher ACoS to win them is fine."
   },
   {
    "question": "What is the one thing about the account that worries you most?",
@@ -439,7 +439,7 @@
    {
     "id": "t.profit_targets",
     "verdict": "not_applicable",
-    "why": "The two products earn within $1 of each other after Amazon's fees"
+    "why": "The two products run within 2 points of ACoS of each other"
    },
    {
     "id": "t.expand_keywords",
@@ -596,7 +596,7 @@
    "owner": 0,
    "kind": "goal",
    "goal": "growth",
-   "says": "Every move is ranked by the new customers it can win, at break-even on the first order."
+   "says": "Every move is ranked by the new customers it can win."
   }
  ],
  "deck": {
@@ -607,7 +607,7 @@
   "told": [
    {
     "owner": 0,
-    "says": "Growth in new customers, at break-even on the first order.",
+    "says": "Growth in new customers; a higher ACoS to win them is fine.",
     "we": "We ranked every change by the new buyers it can win."
    },
    {
@@ -627,13 +627,13 @@
     "angle": "repeat",
     "tier": "context",
     "title": "Buyers come back, so a first sale can cost more",
-    "sub": "What one order earns, and how often buyers return. Last 60 days.",
+    "sub": "What one order brings in, and how often buyers return. Last 60 days.",
     "exhibit": {
      "kind": "kpis",
      "title": "One buyer",
      "items": [
       {
-       "label": "Earned per order",
+       "label": "Sales per order",
        "now": "$20"
       },
       {
@@ -650,7 +650,7 @@
      "C2",
      "C3"
     ],
-    "source": "Amazon fees and repeat purchase report, Sep 1 to Oct 30"
+    "source": "Amazon sales and repeat purchase report, Sep 1 to Oct 30"
    },
    {
     "id": "S2",
@@ -930,8 +930,8 @@
   ],
   "asks": [
    {
-    "question": "What does a product cost you?",
-    "why": "It sets your real break-even."
+    "question": "What ACoS do you want to run at?",
+    "why": "It sets the range we judge every campaign by."
    }
   ],
   "gaps": [

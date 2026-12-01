@@ -59,24 +59,41 @@ def test_every_binding_answer_is_read_back_on_the_second_slide():
     _refused(report, "deck.told does not show owner_inputs[0]")
 
 
-def test_the_owner_said_no_cost_talk_and_the_pages_talk_cost():
-    """Abani: 'Don't talk about cost.' The audit built a cost band anyway."""
+def test_an_ad_audit_is_never_a_profit_and_loss():
+    """The owner said growth, and the audit wrote about what an order leaves
+    after fees and product cost. ACoS and TACoS are an ad audit's measures of
+    efficiency; a P&L is another piece of work."""
     report = _good()
-    _ask_owner(report, "What does a rug cost you?", "Don't talk about cost.",
-               {"kind": "avoid", "topic": "product_cost",
-                "says": "No cost or margin on any page; we judge against your ACoS range."},
-               "Don't talk about cost.", "No page talks about cost.")
-    text = _refused(report, 'claim C2.statement says "product cost"',
-                    "keep that off the pages")
-    assert "deck.told" not in text  # his own words, read back to him, are his
-    # Even the question we meant to ask him is cost talk: the gate finds it.
-    _refused(report, 'deck.asks[0].question says "product cost"',
-             'claim C3.statement says "afford"')
-    # Fixed, it passes: each line says what Amazon's numbers show, and no more.
-    report["claims"][1]["statement"] = "An order brings in $20 after Amazon's fees."
-    report["claims"][2]["statement"] = "Customers reorder: a new buyer pays back up to 90% ACoS."
-    report["deck"]["asks"] = [{"question": "Which line should grow first?",
-                               "why": "It sets where new money goes."}]
+    report["claims"][1]["statement"] = "An order earns $20 after Amazon's fees before product cost."
+    report["claims"][2]["statement"] = "Customers reorder: acquisition can afford about 90% ACoS."
+    report["deck"]["asks"] = [{"question": "What does a product cost you?",
+                               "why": "It sets your real break-even."}]
+    _refused(report, 'claim C2.statement says "product cost"', "not a P&L",
+             'claim C3.statement says "afford"', 'deck.asks[0].question says "product cost"',
+             'deck.asks[0].why says "break-even"')
+    # His own words, read back to him, are his: he may say cost.
+    report = _good()
+    _ask_owner(report, "Anything we should stay away from?", "Don't talk about cost.",
+               {"kind": "avoid", "topic": "product_cost", "says": "No cost on any page."},
+               "Don't talk about product cost.", "Every page speaks ACoS and TACoS.")
+    assert isinstance(publish(report), Accept), publish(report)
+    page = C.render(report)
+    assert "afford" not in page.lower() and "margin" not in page.lower()
+    assert "## ACoS today, beside the range we judge it by" in page
+
+
+def test_a_growth_goal_leads_with_growth_not_with_savings():
+    """He said growth; the audit led with what to cut."""
+    report = _good()
+    report["answer"]["top"] = ["C9", "C3"]
+    _refused(report, "answer.top starts with claim C9", "the owner's goal is growth",
+             "the guardrail, not the story")
+    report = _good()
+    _slide(report, "S7")["claims"] = ["C9"]
+    _slide(report, "S8")["claims"] = ["C9"]
+    _refused(report, "deck.read leads with 2 of 2 slides", "the owner's goal is growth")
+    # An owner who asked for efficiency is not held to it.
+    report["directives"][0].update(goal="profit")
     assert isinstance(publish(report), Accept), publish(report)
 
 
@@ -88,12 +105,12 @@ def test_his_target_is_the_yardstick_not_one_we_derive():
                      "28% to 33% ACoS.", "Every slide reads ACoS against your range.")
     _refused(report, "economics.bands[0] is not judged against the owner's own ACoS range",
              "line is 90%: the owner's range is 28-33%")
-    report["economics"]["bands"][0].update(affordable_acos=[28, 33], owner=idx,
+    report["economics"]["bands"][0].update(target_acos=[28, 33], owner=idx,
                                            basis="Your own target")
     _slide(report, "S8")["exhibit"]["line"] = {"label": "Your target", "value": 33}
     assert isinstance(publish(report), Accept), publish(report)
     page = C.render(report)
-    assert "## Your target, beside today" in page and "What you can afford" not in page
+    assert "## Your target, beside today" in page
 
 
 def test_a_launch_he_said_runs_high_is_never_the_headline():
@@ -293,7 +310,7 @@ def test_his_acos_target_binds_acos_scales_only_and_never_the_launch_slide():
                      {"kind": "target", "metric": "acos", "range": [28, 33],
                       "says": "Every verdict is read against your 28-33% ACoS."},
                      "28% to 33% ACoS.", "Every slide reads ACoS against your range.")
-    report["economics"]["bands"][0].update(affordable_acos=[28, 33], owner=idx,
+    report["economics"]["bands"][0].update(target_acos=[28, 33], owner=idx,
                                            basis="Your own target")
     _slide(report, "S8")["exhibit"]["line"] = {"label": "Your target", "value": 33}
     _slide(report, "S2")["exhibit"] = {
@@ -309,21 +326,6 @@ def test_a_band_is_his_target_only_when_he_gave_one():
         report = _good()
         report["economics"]["bands"][0]["owner"] = owner
         _refused(report, "economics.bands[0].owner is the owner_inputs index of the ACoS target")
-
-
-def test_no_cost_talk_holds_for_the_headings_the_page_writes_itself():
-    report = _good()
-    _ask_owner(report, "What does it cost you?", "Don't talk about cost.",
-               {"kind": "avoid", "topic": "product_cost", "says": "No cost on any page."},
-               "Don't talk about cost.", "No page talks about cost.")
-    report["claims"][1]["statement"] = "An order brings in $20 after Amazon's fees."
-    report["claims"][2]["statement"] = "Customers reorder: a new buyer pays back up to 90% ACoS."
-    report["deck"]["asks"] = [{"question": "Which line should grow first?",
-                               "why": "It sets where new money goes."}]
-    assert isinstance(publish(report), Accept), publish(report)
-    page = C.render(report)
-    assert "afford" not in page.lower() and "margin" not in page.lower()
-    assert "## ACoS today, beside the range we judge it by" in page
 
 
 def test_a_launch_may_be_named_on_a_business_slide_never_on_a_finding():
