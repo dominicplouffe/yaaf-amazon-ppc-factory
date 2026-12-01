@@ -1,8 +1,8 @@
 # Amazon PPC Factory, a yaaf factory plugin
 
 Audits one Amazon advertising account through the data source that holds it,
-and ships one reviewed report. It covers what the business can afford to pay
-for a sale against what it pays today, how the account is run (the strategy
+and ships one reviewed report. It covers the ACoS and TACoS the account runs at
+against the owner's target and goal, how the account is run (the strategy
 its tactics add up to, beside what the owner wants, and which tactics are
 working, not working or missing), what is working and should be left alone, what is not and what fixing it is worth a month, where 10k, 25k, 50k or
 100k more a month would sell the most, and a week-by-week plan of Amazon

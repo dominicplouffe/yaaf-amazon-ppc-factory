@@ -210,10 +210,10 @@ AREAS: tuple[Area, ...] = (
     Area("business", "What the business sells",
          "What is sold, to whom, at what price, and how concentrated is it?",
          ("catalog",), ("total_sales",)),
-    Area("economics", "What this business can afford to pay for a sale",
-         "What does an order earn after Amazon, and what ACoS can each campaign job run at?",
-         ("ad_performance",), ("product_economics", "returns", "repeat_purchase",
-                               "subscribe_save", "new_to_brand")),
+    Area("economics", "The ACoS and TACoS the account is judged by",
+         "What ACoS and TACoS does each campaign job run at, beside the owner's target?",
+         ("ad_performance",), ("total_sales", "repeat_purchase", "subscribe_save",
+                               "new_to_brand")),
     Area("lifetime_value", "What a customer is worth after the first order",
          "How often do customers come back or subscribe, and what does that allow?",
          ("repeat_purchase",), ("subscribe_save", "new_to_brand")),
@@ -663,11 +663,11 @@ def _check_claim(c: dict, offered: set[str], receipts, artifacts: set[str],
 def _check_economics(econ, refs) -> list[str]:
     out: list[str] = []
     if not isinstance(econ, dict):
-        return ["economics is required: what this business can afford by campaign job, "
-                "beside today (bands, basis, claims)"]
+        return ["economics is required: the ACoS each campaign job runs at today, beside the "
+                "target it is judged by (bands, basis, claims)"]
     bands = econ.get("bands")
     if not isinstance(bands, list) or not bands:
-        out.append("economics.bands is required: [{job, today_acos, affordable_acos, basis}]")
+        out.append("economics.bands is required: [{job, today_acos, target_acos, basis}]")
         bands = []
     for i, b in enumerate(bands):
         w = f"economics.bands[{i}]"
@@ -676,11 +676,13 @@ def _check_economics(econ, refs) -> list[str]:
             continue
         if not _number(b.get("today_acos")):
             out.append(f"{w}.today_acos is today's ACoS for that job (percent)")
-        affordable = b.get("affordable_acos")
-        if not (_number(affordable) or (isinstance(affordable, list) and len(affordable) == 2
-                                        and all(_number(x) for x in affordable))):
-            out.append(f"{w}.affordable_acos is a percent or a [low, high] range, derived "
-                       "from this business's economics")
+        target = b.get("target_acos")
+        if not (_number(target) or (isinstance(target, list) and len(target) == 2
+                                    and all(_number(x) for x in target))):
+            out.append(f"{w}.target_acos is a percent or a [low, high] range: the owner's own "
+                       "target (with owner), or with none the range this job has run at or "
+                       "the ACoS a buyer's 12 months of sales supports. Never one derived "
+                       "from fees or product cost: this is an advertising audit, not a P&L")
         if not _text(b.get("basis"), 600):
             out.append(f"{w}.basis says how it was derived (≤600 chars)")
     refs(econ.get("claims"), "economics.claims")
@@ -910,7 +912,7 @@ def _check_chart(chart, where: str) -> list[str]:
         line = chart.get("line")
         if not (isinstance(line, dict) and _line(line.get("label"), 28)
                 and _number(line.get("value")) and 0 < line["value"] <= 200):
-            out.append(f"{where}.line is {{label, value}}: the break-even the points are read "
+            out.append(f"{where}.line is {{label, value}}: the target the points are read "
                        "against, in percent")
     return out
 
@@ -1031,10 +1033,16 @@ PROFILE_MULTI = ("lifecycle",)
 DIRECTIVE_KINDS = ("target", "avoid", "launch", "fact", "goal", "note")
 GOALS = ("growth", "profit", "rank", "exit", "other")
 AVOID_TOPICS = ("product_cost", "words")
-#: Words that put product cost back on a page the owner asked to keep it off.
+#: Words of a profit-and-loss account. No page says them, whoever the owner is:
+#: this is an advertising audit, and its measures of efficiency are ACoS and
+#: TACoS (or ROAS), never what is left after fees, shipping and product cost.
 PRODUCT_COST_TERMS = ("product cost", "landed cost", "unit cost", "cost of goods", "cogs",
                       "margin", "break-even", "breakeven", "break even", "contribution",
-                      "profit per", "afford", "can carry", "can pay for a sale")
+                      "profit per", "net profit", "afford", "can carry", "can pay for a sale",
+                      "after fees", "after amazon's fees", "after amazon fees", "referral fee",
+                      "fulfilment fee", "fulfillment fee", "fba fee", "shipping cost")
+#: The kinds of claim that say where the account can grow.
+GROWTH_KINDS = ("opportunity", "forecast")
 #: Words a deck for a one-time purchase cannot use: there is no repeat to sell.
 REPEAT_TERMS = ("subscribe & save", "subscribe and save", "subscription", "subscriber",
                 "lifetime value", "ltv", "reorder")
@@ -1185,8 +1193,9 @@ def directives(report: dict, kind: str | None = None) -> list[dict]:
 def _avoid_terms(report: dict) -> list[tuple[str, int]]:
     out = []
     for d in directives(report, "avoid"):
-        terms = PRODUCT_COST_TERMS if d.get("topic") == "product_cost" else d.get("terms")
-        terms = terms if isinstance(terms, (list, tuple)) else []
+        # product_cost is every audit's rule now (_check_owner); words are his own.
+        terms = d.get("terms") if d.get("topic") == "words" else None
+        terms = terms if isinstance(terms, list) else []
         out += [(t, d.get("owner")) for t in terms if isinstance(t, str)]
     return out
 
@@ -1615,6 +1624,14 @@ def _check_owner(report: dict, claims: dict) -> list[str]:
             if _mentions(text, term):
                 out.append(f"{where} says \"{term}\": the owner asked us to keep that off the "
                            f"pages (owner_inputs[{owner}]). Say it without it, or leave it out")
+    for where, text in texts:
+        if re.search(r"\.told\[\d+\]\.says$", where):
+            continue
+        for term in PRODUCT_COST_TERMS:
+            if _mentions(text, term):
+                out.append(f"{where} says \"{term}\": this is an advertising audit, not a "
+                           "P&L. Its measures are ACoS and TACoS (or ROAS); say it in those, "
+                           "and leave fees, product cost and what is left after them out")
     deck = report.get("deck") if isinstance(report.get("deck"), dict) else {}
     slides = {s["id"]: s for s in deck.get("slides") or []
               if isinstance(s, dict) and isinstance(s.get("id"), str)} \
@@ -1654,9 +1671,9 @@ def _check_owner(report: dict, claims: dict) -> list[str]:
             if not isinstance(b, dict) or (launch and b.get("job") == "launch") \
                     or d.get("metric") != "acos":
                 continue
-            if b.get("affordable_acos") != rng or b.get("owner") != d.get("owner"):
+            if b.get("target_acos") != rng or b.get("owner") != d.get("owner"):
                 out.append(f"economics.bands[{i}] is not judged against the owner's own ACoS "
-                           f"range (owner_inputs[{d.get('owner')}]): affordable_acos {rng} and "
+                           f"range (owner_inputs[{d.get('owner')}]): target_acos {rng} and "
                            f"owner {d.get('owner')}. His target is the yardstick, not one we "
                            "derive")
         on_launch = {id(s.get("exhibit")) for s in slides.values()
@@ -1672,6 +1689,23 @@ def _check_owner(report: dict, claims: dict) -> list[str]:
                 out.append(f"{where}.line is {v}%: the owner's range is {rng[0]}-{rng[1]}%. "
                            "Read the points against his target (a scale that is not ACoS "
                            "names what it measures in metric)")
+    for d in directives(report, "goal"):
+        if d.get("goal") != "growth":
+            continue
+        said = f"the owner's goal is growth (owner_inputs[{d.get('owner')}])"
+        how = ("Lead with where sales, new customers or share can grow; ACoS and TACoS are "
+               "the guardrail, not the story")
+        answer = report.get("answer") if isinstance(report.get("answer"), dict) else {}
+        top = _ids(answer.get("top"))
+        if top and (claims.get(top[0]) or {}).get("kind") not in GROWTH_KINDS:
+            out.append(f"answer.top starts with claim {top[0]}, which is not an opportunity or "
+                       f"a forecast, and {said}. {how}")
+        read = [slides[r] for r in _ids(deck.get("read")) if r in slides]
+        grows = [s for s in read if any((claims.get(c) or {}).get("kind") in GROWTH_KINDS
+                                        for c in _ids(s.get("claims")))]
+        if read and len(grows) * 2 <= len(read):
+            out.append(f"deck.read leads with {len(read) - len(grows)} of {len(read)} slides "
+                       f"that rest on no opportunity or forecast claim, and {said}. {how}")
     targets = {d.get("owner") for d in directives(report, "target")
                if d.get("metric") == "acos" and isinstance(d.get("owner"), int)}
     econ = report.get("economics") if isinstance(report.get("economics"), dict) else {}
@@ -2093,6 +2127,11 @@ def _needs(why: str) -> str:
     return "needs " + why[len(prefix):] if why.startswith(prefix) else why
 
 
+def _band_target(band: dict):
+    """A band's target; a report accepted before 1.5.1 called it affordable_acos."""
+    return band.get("target_acos", band.get("affordable_acos"))
+
+
 def _lower(text: str) -> str:
     """A sentence's first letter lowered to follow a colon; an acronym is kept."""
     return text if text[1:2].isupper() else text[:1].lower() + text[1:]
@@ -2265,18 +2304,14 @@ def render(report: dict, reviewed: bool = False) -> str:
     # When the owner gave his own target, the page judges against it and says
     # nothing about what a sale could cost him.
     owned = any(isinstance(b, dict) and b.get("owner") is not None for b in econ["bands"])
-    quiet = any(d.get("topic") == "product_cost" for d in directives(report, "avoid"))
     out += (["## Your target, beside today", "",
              "| Campaign job | ACoS today | Your target | Note |", "|---|---|---|---|"] if owned
             else ["## ACoS today, beside the range we judge it by", "",
-                  "| Campaign job | ACoS today | Range | How we know |", "|---|---|---|---|"]
-            if quiet
-            else ["## What you can afford to pay for a sale", "",
-                  "| Campaign job | ACoS today | Affordable | How we know |", "|---|---|---|---|"])
+                  "| Campaign job | ACoS today | Range | How we know |", "|---|---|---|---|"])
     for b in econ["bands"]:
         # In his table, a row that is not his target says whose it is.
         ours = " (our range, not your target)" if owned and b.get("owner") is None else ""
-        out.append(f"| {b['job']} | {_pct(b['today_acos'])} | {_pct(b['affordable_acos'])}{ours} "
+        out.append(f"| {b['job']} | {_pct(b['today_acos'])} | {_pct(_band_target(b))}{ours} "
                    f"| {b['basis']} |")
     out.append("")
     if econ.get("note"):
@@ -2365,7 +2400,7 @@ def _contract() -> str:
         'and no claims if the data cannot tell)},',
         ' "business": {"portrait", "claims": [...]},',
         ' "economics": {"bands": [{"job": "all"|"defend"|"acquire"|"conquest"|"launch", '
-        '"today_acos": %, "affordable_acos": % or [low, high], "basis", "owner" (his own '
+        '"today_acos": %, "target_acos": % or [low, high], "basis", "owner" (his own '
         'target)}], "claims": [...], "note"},',
         ' "chapters": [{"title", "takeaway", "claims": [...]}],',
         ' "claims": [{"id": "C1", "kind": "fix"|"opportunity"|"risk"|"works"|"context"|'
@@ -2407,6 +2442,8 @@ def _contract() -> str:
         ' "leave_alone": [{"what", "checked", "claims"}], "not_covered": [{"area", "why", '
         '"would_answer"}], "assumptions": [{"what", "value", "why"}], "owner_inputs": '
         '[{"question", "answer"}], "questions": [{"question", "why"}]}',
+        "MEASURES. An ad audit, not a P&L: judge by ACoS and TACoS; no page says "
+        "fees, product cost, margin or break-even. A growth goal leads with opportunity claims.",
         "Every field a claim cites must be Amazon's or computed from Amazon's alone "
         "(yaaf.ppc.fields); a value typed into a platform (target/max ACoS, tags, bid rules, "
         "cost of goods, margin) is refused wherever it appears. The owner's own answers are "

@@ -280,8 +280,8 @@ def test_the_fit_with_the_owners_goal_needs_the_owners_own_answer():
     report["playbook"]["strategy"]["goal"] = "Sell the company next year."
     _refused(report, "goal is not yours to write")
     page = _page(publish(GOOD))
-    assert "**What you told us you want:** Growth in new customers, at break-even on " \
-           "the first order. **The account is not built for that.**" in page
+    assert "**What you told us you want:** Growth in new customers; a higher ACoS to win " \
+           "them is fine. **The account is not built for that.**" in page
     assert "Sell the company" not in page
 
 

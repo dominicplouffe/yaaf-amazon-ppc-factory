@@ -28,7 +28,7 @@ checked.
 | id | Criterion | Fails when |
 |---|---|---|
 | R1 | **Knows the business** | No portrait; consumable/durable, seller/vendor, top products or lifecycle wrong or missing |
-| R2 | **Right yardstick** | The owner gave a target and it is not the yardstick; with none given, ACoS judged against a benchmark or a single number instead of this business's break-even, lifetime value and campaign job; repeat/S&S data available but ignored |
+| R2 | **Right yardstick** | The owner gave a target and it is not the yardstick; with none given, ACoS judged against a benchmark or a single number instead of the account's own range by campaign job; repeat/S&S data available but ignored; any yardstick built from fees, product cost, margin or break-even (this is an ad audit, not a P&L); a growth goal answered with an audit about savings |
 | R3 | **Traceable** | A number without a receipt and script; a non-Amazon field; an assumption presented as data |
 | R4 | **Statistically sound** | "Dead"/"waste" without enough clicks for that product's conversion rate; no recent-vs-prior check; attribution lag ignored; confounders (stock, price, Buy Box, deals, season) not checked |
 | R5 | **Incremental** | Branded / retargeting sales treated as growth; no new-to-brand view where data exists |

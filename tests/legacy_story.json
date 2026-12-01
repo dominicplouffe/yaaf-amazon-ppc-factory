@@ -146,8 +146,8 @@
  ],
  "asks": [
   {
-   "question": "What does a product cost you?",
-   "why": "It sets your real break-even."
+   "question": "What ACoS do you want to run at?",
+   "why": "It sets the range we judge every campaign by."
   }
  ]
 }

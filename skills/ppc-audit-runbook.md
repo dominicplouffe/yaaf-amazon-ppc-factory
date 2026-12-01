@@ -56,20 +56,20 @@ audits. Put it in the read-back so the owner can correct it.
 ### 2. Decide what good looks like for THIS account (`ppc-business-economics`)
 **If the owner gave his own ACoS or TACoS target, that is the yardstick.**
 Record it as a `target` directive; every band and every chart reads against
-it. If he asked you not to discuss cost, derive nothing from cost and print
-nothing about it (an `avoid` directive): the gate refuses cost words on every
-page. Otherwise, derive the yardstick, do not borrow it:
-- first-order break-even ACoS from price, Amazon's fees and returns (product
-  cost is not Amazon's data and is not asked for: show the break-even across a
-  range of costs, beside the ACoS target the owner gives you);
-- what a new customer is worth over time, from repeat-purchase and
-  Subscribe & Save data, and the payback it implies;
-- so: the ACoS / TACoS band this account can run at, by job (defend brand,
-  acquire new customers, conquest competitors, launch).
-Then compare with today. This comparison is usually the single most valuable
-page of the audit: "you are running acquisition at 32% when a new customer
-pays back at 85% — you are under-investing by roughly $X a month" is the
-sentence that sells.
+it. **This is an advertising audit, not a P&L:** efficiency is ACoS and TACoS
+(or ROAS). Never work out what an order leaves after fees, shipping and
+product cost, never derive a break-even, never ask for a cost; the gate
+refuses those words on every page. With no target from the owner:
+- the ACoS and TACoS the account has itself run at, by job, over the window
+  and the period before it;
+- the sales a new customer brings over 12 months, from repeat-purchase and
+  Subscribe & Save data, and so the ACoS of winning him over those sales;
+- so: the ACoS / TACoS range each job is judged by (defend brand, acquire new
+  customers, conquest competitors, launch), and the question to the owner.
+Then compare with today, and read it for his goal. When he wants growth, the
+sentence that sells is "you win a buyer at 32%, which is 11% over his year of
+orders, and two of your best campaigns stop at 2 pm": where the sales are,
+inside his range. It is never "here is what you could save".
 
 ### 3. Find the demand (`ppc-demand-sqp`, `ppc-competitors`)
 Where is the market searching, how big is it, and what share does the brand
@@ -132,10 +132,12 @@ the account plainly needs another in place of one. Each takes the owner a few
 seconds to answer, and each changes what the audit says:
 
 1. **What ACoS (or TACoS) are you aiming for?** The goal the account is judged
-   against. Set it beside the break-even you derive from Amazon's fees: "your
-   25% target is tighter than this product needs" is a finding.
-2. **What are you optimising for: growth, profit, rank, or a sale of the
-   business?** The playbook's `fit` cannot be answered without it.
+   against. It is the yardstick as he gives it: never set it beside a
+   break-even of your own, and never argue with it.
+2. **What are you optimising for: growth, efficiency, rank, or a sale of the
+   business?** It decides what the audit leads with. For growth, the answer
+   and "our read" lead with where sales and new customers can grow, and ACoS
+   and TACoS are the guardrail. The playbook's `fit` needs it too.
 3. **Are any launches or price changes coming?** They change which products
    more spend should go to, and what a recent swing means.
 4. **Is a tool or an agency changing bids and budgets automatically?** Amazon's

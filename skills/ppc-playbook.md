@@ -224,7 +224,7 @@ as evidence.
 
 | id | Strategy | What it is |
 |---|---|---|
-| `s.profitability` | Grow profitably inside an ACoS target | Hold advertising to a cost-of-sale goal while sales grow, product by product. |
+| `s.profitability` | Hold an ACoS target while sales grow | Hold advertising to a cost-of-sale goal while sales grow, product by product. |
 | `s.efficiency` | Cut waste and tighten efficiency | Stop paying for clicks that do not buy, and make every campaign controllable. |
 | `s.scale` | Scale revenue and new customers | Grow total sales and the share of buyers who are new to the brand. |
 | `s.brand_defense` | Defend the brand on its own terms | Keep competitors off the brand's own search terms and product pages. |
@@ -258,23 +258,23 @@ proves it is working. *Needs* is the data without which the platform marks it
 
 ### `t.bid_to_target` — Bid each target toward its ACoS goal
 
-- **When:** a target's ACoS sits above or below what its product can afford.
+- **When:** a target's ACoS sits above or below the goal for its job.
 - **Do:** lower or raise its bid toward the goal.
 - **Serves:** `s.profitability`, `s.efficiency`.
-- **Where the situation shows:** targeting report: ACoS by target against the affordable ACoS for its job.
+- **Where the situation shows:** targeting report: ACoS by target against the ACoS goal for its job.
 - **In use when you see:** bid changes in the change history that move against each target's ACoS; targets clustered near one ACoS.
 - **Proves it:** targets that were bid down holding their sales, and targets bid up adding sales at or under the goal.
 - **Needs:** keyword and target performance with bids. Sharper with: the history of changes to bids, budgets, keywords and status, Amazon's referral and fulfilment fees.
 
-### `t.profit_targets` — Set ACoS goals from product margin
+### `t.profit_targets` — Set ACoS goals by product
 
-- **When:** what an order earns after fees differs between products.
-- **Do:** give each product its own ACoS goal from its margin.
+- **When:** products differ widely in price, conversion or how often buyers return.
+- **Do:** give each product or product group its own ACoS goal.
 - **Serves:** `s.profitability`.
-- **Where the situation shows:** fees and price by product: the spread of what an order earns after Amazon.
-- **In use when you see:** ACoS by product that follows what each can afford, not one account-wide number.
-- **Proves it:** ad spend on each product at or under the break-even its fees allow, across the range of product costs.
-- **Needs:** Amazon's referral and fulfilment fees, ad performance by campaign, ad group and ad type. Sharper with: customer returns and return reasons, the catalog: what is sold, category, price, rating.
+- **Where the situation shows:** ACoS, conversion and price by product: the spread between products.
+- **In use when you see:** ACoS by product that follows a goal set for it, not one account-wide number.
+- **Proves it:** each product's ad spend at or under its own ACoS goal while its sales hold.
+- **Needs:** ad performance by campaign, ad group and ad type, the catalog: what is sold, category, price, rating. Sharper with: repeat customers (brand analytics), total sales.
 
 ### `t.harvest` — Harvest converting search terms
 
@@ -383,7 +383,7 @@ proves it is working. *Needs* is the data without which the platform marks it
 - **Serves:** `s.conquest`.
 - **Where the situation shows:** competitors' price and rating beside the brand's own, from the catalog.
 - **In use when you see:** product targets on products the brand does not sell.
-- **Proves it:** those targets selling at an ACoS the acquisition job can afford.
+- **Proves it:** those targets selling at or under the ACoS goal for acquisition.
 - **Needs:** keyword and target performance with bids. Sharper with: competitors: who wins the searches, their price and rating, the catalog: what is sold, category, price, rating, new-to-brand orders.
 
 ### `t.conquest_terms` — Push share on category terms

@@ -34,10 +34,10 @@ gate checks every page against them.
 | kind | When | Carries | What the gate holds |
 |---|---|---|---|
 | `target` | He gives an ACoS or TACoS goal | `metric`, `range` [low, high] | Every economics band (bar a launch) is his range, with `owner`; every ACoS scale chart's line sits in it (a scale that measures something else names it in `metric`; the launch slide's is exempt). His target is the yardstick, not one you derive |
-| `avoid` | He does not want a topic discussed | `topic`: `product_cost`, or `words` + `terms` | No page says those words: cost, margin, break-even, contribution, afford... Not in a claim, a move, a slide or a question to him |
+| `avoid` | He does not want a topic discussed | `topic`: `product_cost`, or `words` + `terms` | `words`: no page says them. Product cost, fees, margin, break-even, contribution and "afford" are off every page for every owner: an ad audit speaks ACoS and TACoS |
 | `launch` | He says a line is new and runs high on purpose | `terms`: the words naming it ("lamp") | The line never names the headline, the lede, the answer, a top claim, the cleanup or a finding slide. It gets a `launch_progress` slide, judged on rank and sales, not ACoS |
 | `fact` | He states something the data cannot see, or sees wrongly | `area` (inventory, ...) | A finding in that area rests on his answer, never on data against it |
-| `goal` | Growth, profit, rank, a sale of the business | `goal` | The playbook's `fit` and the plan's ranking |
+| `goal` | Growth, profit (efficiency), rank, a sale of the business | `goal` | What leads. For `growth`, the first `answer.top` claim and most of `deck.read` rest on an opportunity or a forecast: where sales and new customers can grow, with ACoS and TACoS as the guardrail. Also the playbook's `fit` and the plan's ranking |
 | `note` | An answer that binds nothing | | Shown back, nothing more |
 
 If the data seriously contradicts a directive, do not argue. Put it once,

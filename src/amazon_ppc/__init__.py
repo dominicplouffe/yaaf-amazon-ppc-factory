@@ -1,8 +1,8 @@
 """The Amazon PPC Factory, as a yaaf factory plugin.
 
 An audit investigates one Amazon advertising account through the data source
-that holds it, and ships one reviewed story: what the business can afford to
-pay for a sale against what it pays today, how the account is run and whether
+that holds it, and ships one reviewed story: the ACoS and TACoS it runs at
+against the owner's target, how the account is run and whether
 that is paying off, what works, what does not, where
 10k-100k more a month would go, and a week-by-week plan.
 
@@ -165,10 +165,9 @@ class AmazonPPC(FactoryPlugin):
             "plugin_action(name='analysis') pulls the account and runs a first pass of "
             f"standard checks into {DATA} and {ANALYSIS}: leads to test, never findings by "
             f"themselves; {DATA} may be cited as evidence. {ANALYSIS} also holds a first "
-            "reading of the playbook (which tactics' situations are present, which show in "
-            "use, what to confirm): load ppc-playbook before you judge any of them.\n\n"
-            "WHAT THE CONNECTED DATA CAN REACH, as the platform read the tools this project "
-            "may call. A claim about an area NOT REACHABLE is refused.\n"
+            "reading of the playbook: load ppc-playbook before you judge any of it.\n\n"
+            "WHAT THE CONNECTED DATA CAN REACH. A claim about an area NOT REACHABLE is "
+            "refused.\n"
             + "\n".join(lines) + "\n\n"
             f"THE REPORT: publish {C.REPORT} with artifact_put. It is checked, and its pages "
             "are rendered as a draft; they become final when a different seat publishes a "

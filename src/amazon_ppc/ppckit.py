@@ -8,13 +8,13 @@ the same formulas it tested.
 
 It decides nothing about what is a finding. It answers questions an analyst
 asks: is this zero-order streak luck? did conversion really change between two
-periods? what does a customer earn after the first order? what bid hits this
+periods? what sales does a customer bring after the first order? what bid hits this
 cost per order? how do sales respond to spend here, and how well would that
 have predicted this account's own past?
 
     import ppckit as k
     k.stats.zero_order_probability(clicks=30, cvr=0.10)      # 0.042
-    k.economics.first_order_break_even(price=30, referral_fee=4.5, fulfilment_fee=5.2)
+    k.economics.lifetime_sales(30, 27, repeat_rate=0.41)       # sales, never profit
     k.bids.target_bid(order_value=34, cvr=0.15, target_acos=0.28)
     k.forecast.allocate(pools, baseline, window_days=60)
     k.forecast.backtest(campaign_daily)
@@ -169,42 +169,14 @@ stats = SimpleNamespace(
 
 # ── economics ───────────────────────────────────────────────────────────────────
 
-COST_SHARES = (0.15, 0.25, 0.35)
+# An advertising audit judges efficiency by ACoS and TACoS (or ROAS). Nothing
+# here knows a fee, a product cost or a margin: that is a P&L, another job.
 
 
-def first_order_break_even(price: float, referral_fee: float, fulfilment_fee: float,
-                           product_cost: float | None = None, storage: float = 0.0,
-                           return_rate: float = 0.0,
-                           return_cost_per_return: float | None = None) -> dict:
-    """What one first order earns after Amazon, and the ACoS that spends all of it.
-
-    Product cost is the owner's number, never Amazon's. Without it, the answer
-    is a table across product costs at 15%, 25% and 35% of price."""
-    price = float(price)
-    lost_to_returns = float(return_rate) * (
-        float(return_cost_per_return) if return_cost_per_return is not None else price * 0.3)
-    after_amazon = price - referral_fee - fulfilment_fee - storage - lost_to_returns
-
-    def at(cost: float) -> dict:
-        contribution = after_amazon - cost
-        return {"product_cost": round(cost, 2), "contribution": round(contribution, 2),
-                "break_even_acos": round(contribution / price, 4) if price else None}
-
-    out = {"price": price, "after_amazon": round(after_amazon, 2),
-           "fee_margin": round(after_amazon / price, 4) if price else None}
-    if product_cost is not None:
-        out.update(at(float(product_cost)))
-        out["basis"] = "owner-stated product cost"
-    else:
-        out["by_cost_share"] = [{"cost_share": s, **at(price * s)} for s in COST_SHARES]
-        out["basis"] = "product cost unknown: break-even shown across cost shares"
-    return out
-
-
-def lifetime_value(contribution_first: float, contribution_repeat: float, *,
+def lifetime_sales(first_order_value: float, repeat_order_value: float, *,
                    repeat_rate: float | None = None, monthly_churn: float | None = None,
                    orders_per_month: float = 1.0, horizon_months: int = 12) -> dict:
-    """What a new customer earns over `horizon_months`.
+    """The sales a new customer brings over `horizon_months`.
 
     Two models, said in the answer: a repeat-rate model (each order is followed
     by another with probability `repeat_rate`) or a subscription survival model
@@ -223,25 +195,23 @@ def lifetime_value(contribution_first: float, contribution_repeat: float, *,
         model = f"repeat rate {r:.0%} per order, at most {cap} repeat orders in {horizon_months} months"
     else:
         repeats, model = 0.0, "no repeat data: first order only"
-    lifetime = contribution_first + repeats * contribution_repeat
+    total = first_order_value + repeats * repeat_order_value
     return {"expected_repeat_orders": round(repeats, 3),
-            "lifetime_contribution": round(lifetime, 2), "model": model}
+            "lifetime_sales": round(total, 2), "model": model}
 
 
-def ltv_acos_ceiling(lifetime_contribution: float, first_order_price: float) -> float:
-    """The first-order ACoS at which acquiring a customer breaks even over its life."""
-    return lifetime_contribution / first_order_price if first_order_price else 0.0
+def lifetime_acos(first_order_acos: float, first_order_value: float,
+                  lifetime_sales: float) -> float:
+    """The ad cost of winning a customer over all the sales he brings: an ACoS
+    of 0.90 on a $30 first order is 0.30 over $90 of sales in the horizon."""
+    return first_order_acos * first_order_value / lifetime_sales if lifetime_sales else 0.0
 
 
-def payback_months(acquisition_cost: float, contribution_first: float,
-                   monthly_contribution_after: float) -> float | None:
-    """Months until a customer's contribution repays what it cost to acquire."""
-    remaining = acquisition_cost - contribution_first
-    if remaining <= 0:
-        return 0.0
-    if monthly_contribution_after <= 0:
-        return None
-    return remaining / monthly_contribution_after
+def first_order_acos_for(acos_goal: float, first_order_value: float,
+                         lifetime_sales: float) -> float:
+    """The first-order ACoS that holds `acos_goal` over a customer's sales in
+    the horizon. The goal is the owner's, or the account's own ACoS."""
+    return acos_goal * lifetime_sales / first_order_value if first_order_value else 0.0
 
 
 def cost_per_new_customer(spend: float, new_to_brand_orders: float) -> float | None:
@@ -249,8 +219,8 @@ def cost_per_new_customer(spend: float, new_to_brand_orders: float) -> float | N
 
 
 economics = SimpleNamespace(
-    first_order_break_even=first_order_break_even, lifetime_value=lifetime_value,
-    ltv_acos_ceiling=ltv_acos_ceiling, payback_months=payback_months,
+    lifetime_sales=lifetime_sales, lifetime_acos=lifetime_acos,
+    first_order_acos_for=first_order_acos_for,
     cost_per_new_customer=cost_per_new_customer)
 
 
