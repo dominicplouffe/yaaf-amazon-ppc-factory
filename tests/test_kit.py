@@ -139,3 +139,100 @@ def test_branded_traffic_counts_little_toward_tacos():
     assert generic["tiers"][0]["at_tacos"]["absorbable_usd"] > 0
     assert branded["tiers"][0]["at_tacos"]["absorbable_usd"] < \
         generic["tiers"][0]["at_tacos"]["absorbable_usd"]
+
+
+# ── what is advertised against what is bought ───────────────────────────────────
+
+
+def test_a_product_whose_ads_sell_its_siblings_is_a_door_not_a_weak_ad():
+    from amazon_ppc import ppckit as kit
+
+    rows = [{"asin": "A", "parent": "P", "title": "Widget 1 pack red", "spend": 100,
+             "clicks": 200, "impressions": 5000, "ad_sales": 1000, "same_sku_sales": 300,
+             "ad_orders": 30},
+            {"asin": "B", "parent": "P", "title": "Widget 6 pack red", "spend": 300,
+             "clicks": 150, "impressions": 9000, "ad_sales": 900, "same_sku_sales": 850,
+             "ad_orders": 25},
+            {"asin": "C", "parent": "P", "title": "Widget 2 pack", "spend": 5, "clicks": 3,
+             "impressions": 90, "ad_sales": 40, "same_sku_sales": 0, "ad_orders": 1}]
+    read = kit.products.halo(rows)
+    by = {r["asin"]: r for r in read["rows"]}
+    assert by["A"]["role"] == "door" and by["A"]["other_sku_share"] == 0.7
+    assert by["A"]["acos"] == pytest.approx(0.10) and by["A"]["acos_same_sku"] == pytest.approx(1 / 3)
+    assert by["B"]["role"] == "self"
+    assert by["C"]["role"] == "thin"            # one order sold a sibling: not a result
+    assert read["doors"] == 1 and read["other_sku_share"] == pytest.approx(0.4072, abs=1e-3)
+    # The variant clicked more than its siblings, on under half the spend.
+    (cand,) = kit.products.door_candidates(rows)
+    assert cand["asin"] == "A" and cand["ctr_lift"] > 2 and cand["spend_share"] < 0.5
+    # A pattern needs three doors; fewer is an anecdote.
+    assert kit.products.shared_words(["a 1 pack"], ["b 6 pack"]) == []
+    words = kit.products.shared_words(["Rug 2x8 runner blue", "Rug 2x8 runner red",
+                                       "Mat 2x8 runner"], ["Rug 8x10 blue", "Rug 5x8 red"])
+    assert [w["word"] for w in words][:2] == ["2x8", "runner"]
+
+
+def test_waste_is_long_and_loud_or_it_is_not_waste():
+    from amazon_ppc import ppckit as kit
+
+    dead = {"clicks": 40, "orders": 0, "spend": 50}
+    assert kit.spend.sustained(dead, {"clicks": 30, "orders": 0, "spend": 40},
+                               cvr=0.10, days=30)["verdict"] == "waste"
+    assert kit.spend.sustained(dead, None, cvr=0.10, days=30)["verdict"] == "too_new"
+    assert kit.spend.sustained(dead, {"clicks": 30, "orders": 0}, cvr=0.10,
+                               days=14)["verdict"] == "too_new"
+    assert kit.spend.sustained({"clicks": 8, "orders": 0}, {"clicks": 6, "orders": 0},
+                               cvr=0.10, days=30)["verdict"] == "too_thin"
+    # It sold in the period before: find out why it stopped before cutting it.
+    assert kit.spend.sustained(dead, {"clicks": 30, "orders": 4, "spend": 40, "sales": 200},
+                               cvr=0.10, days=30)["verdict"] == "fine"
+    over = kit.spend.sustained({"clicks": 300, "orders": 9, "spend": 400, "sales": 600},
+                               {"clicks": 280, "orders": 8, "spend": 380, "sales": 560},
+                               cvr=0.03, days=30, limit_acos=0.33)
+    assert over["verdict"] == "over" and over["monthly_usd"] == pytest.approx(202.0)
+    once = kit.spend.sustained({"clicks": 300, "orders": 9, "spend": 400, "sales": 600},
+                               {"clicks": 280, "orders": 8, "spend": 150, "sales": 560},
+                               cvr=0.03, days=30, limit_acos=0.33)
+    assert once["verdict"] == "fine"
+
+
+def test_top_of_search_is_read_only_when_there_is_enough_to_read():
+    from amazon_ppc import ppckit as kit
+
+    def rows(top_clicks, top_acos, rest_acos=0.30):
+        return [{"placement": "Top of Search on-Amazon", "impressions": top_clicks * 50,
+                 "clicks": top_clicks, "spend": top_clicks, "ad_sales": top_clicks / top_acos,
+                 "ad_orders": top_clicks * 0.1},
+                {"placement": "Detail Page on-Amazon", "impressions": 90_000, "clicks": 3000,
+                 "spend": 3000, "ad_sales": 3000 / rest_acos, "ad_orders": 240}]
+    assert kit.placement.top_of_search(rows(1000, 0.25))["read"] == "pays"
+    assert kit.placement.top_of_search(rows(1000, 0.45))["read"] == "does_not_pay"
+    assert kit.placement.top_of_search(rows(1000, 0.32))["read"] == "even"
+    assert kit.placement.top_of_search(rows(40, 0.20))["read"] == "not_used"
+    few = rows(150, 0.20)
+    few[0]["spend"] = 600                   # real money, on too few clicks to judge
+    assert kit.placement.top_of_search(few)["read"] == "unclear"
+    both = kit.placement.top_of_search(rows(1000, 0.25), rows(2000, 0.25))
+    assert both["before"]["top"]["spend_share"] > both["top"]["spend_share"]
+
+
+def test_market_share_and_where_it_is_not_won():
+    from amazon_ppc import ppckit as kit
+
+    def q(name, bi, bc, bp, mp=1000):
+        return {"query": name, "market_impressions": 100_000, "brand_impressions": bi,
+                "market_clicks": 5000, "brand_clicks": bc, "market_purchases": mp,
+                "brand_purchases": bp}
+    read = kit.share.gaps([q("wins when seen", 5000, 400, 90), q("absent", 300, 10, 1),
+                           q("not clicked", 30_000, 500, 100),
+                           q("not bought", 20_000, 1000, 60),
+                           q("noise", 50_000, 2500, 20, mp=30)])
+    by = {r["query"]: r for r in read["rows"]}
+    assert "noise" not in by and read["queries"] == 4
+    assert by["wins when seen"]["pattern"] == "rarely_seen"
+    assert by["wins when seen"]["headroom_purchases"] == pytest.approx(180.0)
+    assert by["absent"]["pattern"] == "absent"
+    assert by["not clicked"]["pattern"] == "not_clicked"
+    assert by["not bought"]["pattern"] == "not_bought"
+    assert read["rows"][0]["query"] == "wins when seen"   # the growth leads
+    assert read["purchase_share"] == pytest.approx(251 / 4000, abs=1e-4)

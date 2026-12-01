@@ -130,8 +130,31 @@ checked at the gate (`contract.py`) and taught in `skills/ppc-story.md`:
   or an empty exhibit: a core slide is answered another way, widened, folded,
   left out or turned into an ask, and `deck.gaps` records which.
 
-The review grades thirteen criteria; R12 (follows the owner) and R13 (tells
-him something new) read the deck as he would.
+- **It says what acting on it is worth.** `deck.upside` is one slide of one to
+  three figures: spend to stop, sales to add, share to win. Each rests on
+  claims, and none is more than they prove.
+- **Waste is long and loud.** Nothing is called waste, put on the cleanup
+  slide or cut unless its claim shows 30 days, 100 clicks and the same in the
+  period before (`sample`; `ppckit.spend.sustained`).
+- **One fact, one number.** The gate refuses a label that shows two values, a
+  figure that headlines two slides, a title figure its claims do not hold,
+  words in a number tile, and a chart that does not name its unit.
+- **Read in five minutes.** Ten-word titles, one to three takeaways, tables
+  of six rows; long lists stay in the workbook.
+- **What he advertises against what they buy.** The kit reads same-SKU sales
+  to find the products whose ads sell their siblings (`hero_products`), the
+  top of search against the period before (`top_of_search`), and his share
+  of each search and where it is not won (`search_share`,
+  `share_opportunity`). Price against rivals is one context slide.
+- **Build, review, improve, review.** A numbers pass and a reader pass by
+  seats that did not write the deck, recorded in `deck.rounds`, three at most.
+
+The pages carry two open-licensed typefaces (Instrument Serif and Manrope,
+SIL OFL, in `src/amazon_ppc/fonts/`) inside the file: nothing is fetched.
+
+The review grades fifteen criteria and walks the deck slide by slide; R12
+(follows the owner), R13 (tells him something new), R14 (numbers agree) and
+R15 (read in five minutes) read it as he would.
 
 ## History
 

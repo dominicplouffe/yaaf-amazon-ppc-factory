@@ -72,6 +72,8 @@ orders, and two of your best campaigns stop at 2 pm": where the sales are,
 inside his range. It is never "here is what you could save".
 
 ### 3. Find the demand (`ppc-demand-sqp`, `ppc-competitors`)
+What is his market share, and where is share he is not going after? The deck
+owes both: `search_share` and `share_opportunity`.
 Where is the market searching, how big is it, and what share does the brand
 win at each step (impressions → clicks → carts → purchases)? Where does it win
 when seen but is rarely seen (scale), and where is it seen but loses the sale
@@ -120,10 +122,20 @@ what result to expect, and the rule that turns it off if it fails.
 ### 8. Write the deck and have it reviewed (`ppc-story`, `ppc-review-rubric`)
 The deck follows a fixed spine: what he told us, our read, then business,
 media and opportunities. The obvious fixes share one cleanup slide; at least
-three insight slides lead. Then the reviewer, a different seat, tries to break
-it against the rubric, reading it as the owner would: did we follow him, and
-did we tell him anything he did not know? The audit stays a draft until it
-passes.
+three insight slides lead, and one slide says what acting on it is worth
+(`upside`): spend that has been bad long enough to stop, sales more spend
+would add, share to win.
+
+Then build, review, improve, review, two or three times and no more:
+1. The lead drafts the deck.
+2. **Numbers pass** (the Numbers seat): every figure on every slide traced to
+   its claim and compared with the same fact on other slides. The lead fixes.
+3. **Reader pass** (the Executability seat): read cold in five minutes as the
+   owner. Do the titles alone tell the story? The lead fixes.
+4. Record both in `deck.rounds` and publish. The reviewer, a different seat
+   again, tries to break it against the rubric and walks the deck slide by
+   slide: did we follow him, did we tell him anything he did not know, do the
+   numbers agree? The audit stays a draft until it passes.
 
 ## Questions only the owner can answer
 
@@ -183,7 +195,8 @@ different: it is their statement, labelled as such.
 - **Strategist** — economics, the scale tiers and the execution plan.
 - **Reviewer seats** — re-derive the load-bearing numbers from the receipts and
   scripts, grade the draft against the rubric, and return it with what is
-  wrong. They never write the audit.
+  wrong. They never write the audit. Before it is published, the Numbers seat
+  makes the deck's numbers pass and the Executability seat its reader pass.
 
 ## When the data is not there
 

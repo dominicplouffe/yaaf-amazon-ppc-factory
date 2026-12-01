@@ -53,6 +53,26 @@ cause in this order:
 Only if none explains it, and the drop is statistically real, is it a
 performance problem — and then the action may be a bid change, not a negative.
 
+## Waste is long and loud, or it is not waste
+
+Before anything is called waste, counted as a saving, or cut:
+
+- **Long.** Bad over a window of 30 days or more, and bad in the period
+  before it too. Pull both. A term that started last week is not waste,
+  however many clicks it has.
+- **Loud.** At least 100 clicks behind the claim in total, and each target
+  past `clicks_needed` for its conversion rate. For spend that sells but
+  costs too much: over the limit in both periods, on five or more orders
+  each.
+
+`ppckit.spend.sustained(now, before, cvr=..., days=..., limit_acos=...)`
+gives `waste`, `over`, `too_new`, `too_thin` or `fine`. Only `waste` and
+`over` are savings. Record what you saw on the claim: `"sample": {"days":
+120, "clicks": 9400, "orders": 0, "earlier_period": true}`. The gate asks
+for it on every claim the deck counts as waste, puts on the cleanup slide,
+or rests a pause or a negative on. `too_new` and `too_thin` become a test in
+the plan, or are left out.
+
 ## Attribution lag and restatement
 
 Sales are credited to the click date for up to 7 days (Sponsored Products,

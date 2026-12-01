@@ -27,6 +27,21 @@ on a query with 40,000 monthly purchases beats a twenty-point gap on one with
 200. The capture gap (purchase share − impression share) is a quick screen:
 large and positive means under-served.
 
+## Market share, and the share not gone after
+
+`ppckit.share.gaps(rows)` does this for every query at once: the brand's
+share of views, clicks and purchases, the pattern above, and for queries
+where it wins when seen, what ten more points of views would sell. Two
+slides come from it:
+
+- `search_share`: his share today, in his words: "you win 1 in 12 of the
+  searches you show up in".
+- `share_opportunity`: the searches he sells well on and is rarely seen on,
+  and the large ones he is absent from, most market purchases first. This is
+  where growth money goes, and usually the slide he did not know.
+
+Pool the weeks first, and leave out queries under 50 market purchases.
+
 ## Tag every query by job
 
 Branded (own brand), competitor brand, generic/category, attribute long-tail.
