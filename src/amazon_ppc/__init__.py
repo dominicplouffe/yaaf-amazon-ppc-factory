@@ -212,7 +212,7 @@ class AmazonPPC(FactoryPlugin):
     @hook.check_review(C.REVIEW)
     def check_review(self, ctx, review, subject):
         try:
-            C.check_review(review.data)
+            C.check_review(review.data, getattr(subject, "data", None))
         except C.ReportProblem as exc:
             return Refuse(_problems(exc.problems))
         return Accept()
@@ -271,11 +271,13 @@ class AmazonPPC(FactoryPlugin):
                     if answer:
                         answer["sales_low"] = round(answer["expected_sales_usd"] * (1 - band), 2)
                         answer["sales_high"] = round(answer["expected_sales_usd"] * (1 + band), 2)
+        reads = checks.readings(bundle)
         analysis = {"window": bundle["window"], "marketplace": market, "source": qore.NAME,
                     "missing": bundle["missing"], "baseline": base,
                     "findings": result["findings"], "looked_at": result["looked_at"],
                     "yardsticks": result["yardsticks"], "pools": pools, "forecast": fc,
-                    "backtest": tested, "playbook": plays}
+                    "backtest": tested, "playbook": plays,
+                    **reads, "upside": checks.upside(result["findings"], fc, reads)}
         summary = {
             "read": True, "window": analysis["window"], "baseline": base,
             "missing": bundle["missing"],
@@ -284,6 +286,7 @@ class AmazonPPC(FactoryPlugin):
                               "effect_kind": f["effect_kind"]} for f in v][:20]
                          for k, v in result["findings"].items()},
             "pools": [p["name"] for p in pools],
+            "also_read": [k for k, v in reads.items() if v],
             "playbook": {"leads": [{"tactic": x["tactic"], "situation": x["situation"],
                                     "in_use": x["in_use"], "suggests": x["suggests"]}
                                    for x in plays["leads"]],

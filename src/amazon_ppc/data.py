@@ -47,12 +47,21 @@ TABLES: dict[str, tuple[tuple[str, str, bool], ...]] = {
                    ("ad_orders", "num", True)),
     "products": (("asin", "str", True), ("sku", "str", False), ("title", "str", False),
                  ("total_sales", "num", False), ("total_units", "num", False),
-                 ("ad_sales", "num", False), ("spend", "num", False),
-                 ("sessions", "num", False), ("buy_box_pct", "num", False),
+                 ("ad_sales", "num", False), ("ad_sales_same_sku", "num", False),
+                 ("ad_orders", "num", False), ("impressions", "num", False),
+                 ("clicks", "num", False), ("parent_asin", "str", False),
+                 ("spend", "num", False), ("sessions", "num", False), ("buy_box_pct", "num", False),
                  ("stock", "num", False), ("rating", "num", False),
                  ("ratings_total", "num", False), ("price", "num", False),
                  ("referral_fee", "num", False), ("fba_fee", "num", False)),
 }
+TABLES["search_terms_prior"] = TABLES["search_terms"]
+TABLES["placements_prior"] = TABLES["placements"]
+TABLES["search_market"] = (
+    ("query", "str", True), ("market_impressions", "num", True),
+    ("brand_impressions", "num", True), ("market_clicks", "num", True),
+    ("brand_clicks", "num", True), ("market_purchases", "num", True),
+    ("brand_purchases", "num", True), ("ad_spend", "num", False))
 
 #: The Amazon fields each table's columns came from, cited by every finding a
 #: check makes from it — the same citation a crew's finding must carry.
@@ -73,10 +82,18 @@ SOURCE_FIELDS = {
                      "attributed_conversions_7d"],
     "placements": ["campaign_id", "placement_classification", "impressions", "clicks",
                    "cost", "attributed_sales_7d", "attributed_conversions_7d"],
-    "products": ["asin", "sku", "total_sales", "total_units", "ad_sales", "cost",
+    "products": ["asin", "sku", "parent_asin", "total_sales", "total_units", "ad_sales",
+                 "attributed_sales_7d_same_sku", "attributed_conversions_7d", "impressions",
+                 "clicks", "cost",
                  "sessions", "buy_box_percentage", "product_quantity", "rating",
                  "ratings_total", "product_price", "referral_fee", "fba_fee"],
 }
+SOURCE_FIELDS["search_terms_prior"] = SOURCE_FIELDS["search_terms"]
+SOURCE_FIELDS["placements_prior"] = SOURCE_FIELDS["placements"]
+SOURCE_FIELDS["search_market"] = [
+    "search_query", "search_query_impression_count", "search_query_click_count",
+    "search_query_purchase_count", "asin_impression_count", "asin_click_count",
+    "asin_purchase_count"]
 
 
 class BundleProblem(ValueError):

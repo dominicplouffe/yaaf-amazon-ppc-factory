@@ -53,6 +53,14 @@
   "R13": {
    "verdict": "pass",
    "note": "read as the owner: three findings he could not see"
+  },
+  "R14": {
+   "verdict": "pass",
+   "note": "checked against the receipts"
+  },
+  "R15": {
+   "verdict": "pass",
+   "note": "checked against the receipts"
   }
  },
  "rederived": [
@@ -82,5 +90,57 @@
    "matches": true
   }
  ],
- "summary": "Every load-bearing number re-derives; the economics page is the story."
+ "summary": "Every load-bearing number re-derives; the economics page is the story.",
+ "slides": [
+  {
+   "id": "S1",
+   "verdict": "ok",
+   "note": "each figure traced to its claim; no other slide shows it differently"
+  },
+  {
+   "id": "S2",
+   "verdict": "ok",
+   "note": "each figure traced to its claim; no other slide shows it differently"
+  },
+  {
+   "id": "S3",
+   "verdict": "ok",
+   "note": "each figure traced to its claim; no other slide shows it differently"
+  },
+  {
+   "id": "S5",
+   "verdict": "ok",
+   "note": "each figure traced to its claim; no other slide shows it differently"
+  },
+  {
+   "id": "S6",
+   "verdict": "ok",
+   "note": "each figure traced to its claim; no other slide shows it differently"
+  },
+  {
+   "id": "S11",
+   "verdict": "ok",
+   "note": "each figure traced to its claim; no other slide shows it differently"
+  },
+  {
+   "id": "S7",
+   "verdict": "ok",
+   "note": "each figure traced to its claim; no other slide shows it differently"
+  },
+  {
+   "id": "S8",
+   "verdict": "ok",
+   "note": "each figure traced to its claim; no other slide shows it differently"
+  },
+  {
+   "id": "S9",
+   "verdict": "ok",
+   "note": "each figure traced to its claim; no other slide shows it differently"
+  },
+  {
+   "id": "S10",
+   "verdict": "ok",
+   "note": "each figure traced to its claim; no other slide shows it differently"
+  }
+ ]
 }

@@ -1,6 +1,6 @@
 ---
 name: ppc-story
-description: Load when writing the audit and its deck - how to turn claims into a story the owner believes - the owner's answers as binding directives read back first, the seller profile that picks the slides, the three-chapter deck spine, insight vs hygiene, what to do when data is missing, plain English, and the report contract.
+description: Load when writing the audit and its deck - how to turn claims into a story the owner believes - the owner's answers as binding directives read back first, the seller profile that picks the slides, the three-chapter deck spine, what acting on it is worth (upside), insight vs hygiene, one fact one number, the two passes before publishing, what to do when data is missing, plain English, and the report contract.
 ---
 
 # Writing the audit
@@ -11,7 +11,7 @@ That happens when the audit shows it listened to him, shows it saw the obvious,
 and then tells him something true about his business he did not know, proves
 it, and says exactly what to do.
 
-An audit loses the account three ways. Learn them before you write:
+An audit loses the account five ways. Learn them before you write:
 
 1. **It argues with the owner.** He said "don't talk about cost", "lamps are a
    launch, they run high", "I hold 26 weeks of stock". The audit derived a
@@ -21,6 +21,14 @@ An audit loses the account three ways. Learn them before you write:
    expensive, some stock is thin." He knew. Anyone would have found it.
 3. **It reads like a machine.** Empty boxes, ids, three totals for one number,
    a title copied from a data source label, crew words like "floor" or "grain".
+4. **It is hard work to read.** He had to read every slide twice to know what
+   was going on, so he stopped trusting that he understood it. The dense
+   findings were told in words alone: "your latest ad dollars pay back at
+   50.8%". Two slides made the same point; one number was 15.5% here and 11%
+   there. Short is not the cure. **Showing is**: when a finding is complex,
+   one real case from his account is worth more than any sentence.
+5. **It never says what he gets.** Cuts, tests and caveats, and no slide that
+   says what acting on it is worth.
 
 The gate refuses each of these. This skill is how you avoid them.
 
@@ -81,15 +89,27 @@ chapters. You fill it; you do not design it.
    source's account label), `headline` (9 words), `accent`, `lede` (160 chars).
 2. **What you told us**: `told`.
 3. **Our read**: `read` names the 2-3 insight slides that lead.
+3b. **What it is worth**: `upside` (section 4b). The slide he remembers.
 4. **Business overview**: `revenue_trend`, `customer_economics` (with
    `angle`), `category_mix`, `top_products`, `paid_vs_organic`; and when the
    profile calls for them `launch_progress`, `seasonality`.
 5. **Current media coverage**: `ad_types`, `targeting`, `search_segments`,
-   `search_share`; and `funnel` (with `stages`), `placements_audiences`,
-   `catalogue_coverage` when they fit.
+   `search_share` (his market share: his part of the views, clicks and
+   purchases on his searches); and `funnel` (with `stages`),
+   `placements_audiences`, `catalogue_coverage` when they fit. Two optional
+   slides, one each at most:
+   - `top_of_search`: does the top of search pay, how much of the spend gets
+     there, and what it was in the period before (`ppckit.placement.
+     top_of_search`). Only when the kit's read is pays, does_not_pay, even or
+     not_used. If it is unclear, leave the slide out: no gap to record.
+   - `price_position`: his price beside the rivals that win his searches. One
+     mention, tier `context`, never in `read`: nobody can measure quality from
+     here, so price never proves why a shopper chose.
 6. **Opportunities**: `spend_buckets` (performing, exploring, wasted),
-   `cleanup` (one slide, the obvious fixes), `finding` (one insight a slide, at
-   least three), `growth_plan`.
+   `cleanup` (one slide, the obvious fixes), `hero_products` (what his ads sell
+   against what they advertise: the doors), `share_opportunity` (searches he
+   wins when seen and is rarely seen on, or is absent from), `finding` (one
+   insight a slide), `growth_plan`. At least three insight slides among them.
 7. **The plan** (`plan`, 3 steps) and **what we need from you** (`asks`, up to 3).
 
 Every slide is one template:
@@ -104,16 +124,42 @@ Every slide is one template:
  "claims": ["C8"], "source": "Amazon Ads campaign report by hour, Sep 1 to Oct 30"}
 ```
 
-- **title**: the claim, 12 words at most. "Ad spend misaligned with category
-  revenue", never "Category analysis".
-- **sub**: what the exhibit is, and its period.
+- **title**: the claim, 10 words at most (64 chars). "Ad spend misaligned with
+  category revenue", never "Category analysis". Read the titles alone, in
+  order: they are the whole story, or the deck is not done.
+- **sub**: what the exhibit is, and its period (100 chars).
 - **exhibit**: one of `bars` (2-5 values), `split` (parts of one whole),
   `scale` (percents against a `line`: his target when he gave one), `trend`
   (4-36 `points` over time, oldest first, `unit` $ or %), `table` (2-6
-  `columns`, 1-8 `rows`, every cell filled, `highlight` a row), `kpis` (2-4
-  `items` of `label`, `now`, `was`, `change`, `better`).
-- **takeaways**: 2-4 lines, each ending in what it means for the business.
-  Never the title again.
+  different `columns`, 1-6 `rows`, every cell filled, `highlight` a row),
+  `kpis` (2-4 `items`). `bars` and `split` name their `unit`: `%`, `$`, `x`
+  or `""` for a count. One chart, one measure: a share and an ACoS are two
+  charts or a table, never two bars.
+  A `kpis` item is `label`, `now`, and when it moved `was` (the earlier value:
+  "27.8%"), `change` ("+3.7 pts", "flat") and `better` (true or false: it
+  colours the change). Words go in `note` ("of all sales"), never in `was`.
+  A long list (44 ASINs) is the workbook's, not a slide's.
+- **takeaways**: 1-3 lines of 110 chars, each one thought ending in what it
+  means for the business. Never the title again. The proof and the caveats
+  live in the full report: a slide is read in ten seconds.
+- **example**: one real case from this account, worked through. Owed on
+  every `insight` slide, welcome on any slide whose point is not obvious from
+  the chart:
+  ```json
+  "example": {"of": "washable rug 8x10",
+              "rows": [["Shoppers who bought, a month", "9,400"],
+                       ["Times in 100 you were shown", "2"],
+                       ["Times in 100 you got the order", "6"]],
+              "so": "Shown as often as you sell, that is 400 more orders a month."}
+  ```
+  `of` names the product, search or campaign as he knows it. `rows` are two
+  to four steps a person could follow with a finger: what was clicked, what
+  was bought; what was spent, what came back. `so` is what the case shows.
+  Pick the case a row of the claim's proof table already holds (the gate
+  checks its money and percents against the slide's claims), and pick a
+  typical one, not the most extreme. A hero-product slide shows one ad and
+  what its shoppers bought. A waste slide shows one term: its clicks, its
+  days, its orders. A "next dollar" slide shows $100 added and what it sold.
 - **source**: the Amazon report and period, in the client's words. Never a
   receipt, a file name or a claim id.
 
@@ -131,6 +177,68 @@ manager would not already know it; it changes what the owner does or spends;
 its evidence fits on one slide. The Opportunities chapter needs at least three.
 If the analysts cannot reach three, tell the chairman before drafting. Never
 fill the gap with hygiene.
+
+## 4b. What acting on it is worth (`upside`)
+
+The owner asks one question the findings do not answer: *what do I get?* One
+slide says it, in one to three figures, each a claim's own:
+
+```json
+"upside": {"title": "What acting on this is worth",
+ "items": [
+  {"kind": "waste", "label": "Spend that has not paid", "value": "$27k",
+   "text": "No sale in 120 days on 9,400 clicks.", "claims": ["C4"], "monthly_usd": 27000},
+  {"kind": "growth", "label": "Sales to add at 33% or under", "value": "$41k",
+   "text": "From searches you win when seen.", "claims": ["C9", "C11"], "monthly_usd": 41000},
+  {"kind": "share", "label": "Share of your top searches", "value": "+3 pts",
+   "text": "Twelve searches where you are seldom shown.", "claims": ["C11"]}],
+ "note": "Each figure is a claim in the full report."}
+```
+
+- `waste` rests on `fix` claims, `growth` and `share` on `opportunity` or
+  `forecast` claims. `monthly_usd` is never more than its claims carry: the
+  upside is what was proven, not what would be nice.
+- **Waste is long and loud.** A claim counted as waste, put on the cleanup
+  slide as a fix, or behind a pause or a negative carries `sample`: `days`
+  (30 or more it has been bad), `clicks` (100 or more), `orders`, and
+  `earlier_period: true` (it was bad in the period before the window too).
+  `ppckit.spend.sustained` gives the verdict; `ppc-statistics` says why.
+  New or thin spend is a test, or left out.
+- At least one `waste` or `growth` item. If the audit proved neither, tell the
+  chairman before drafting; do not dress a small number up.
+- For a growth goal, write the growth item first.
+
+## 4c. One fact, one number, everywhere
+
+The gate compares the slides with each other and with their claims:
+
+- The same label never shows two values. Brand ACoS from the search-term
+  report (15.5%) and from the campaign report (11%) are two measures: name
+  each for what it measures ("Brand ACoS, by search"), or show one.
+- A money or percent figure headlines one slide. Two titles on 50.8% are one
+  point: merge them.
+- A figure in a title is in that slide's own claims (within rounding), or in
+  a scale tier one of them forecasts.
+- Every period is in the `sub` or the `source`. "Two years" over a one-year
+  comparison is the kind of slip the numbers pass exists to catch.
+
+## 4d. Build, review, improve, review (`rounds`)
+
+Before the deck is published it goes through two passes, each by a seat that
+did not write it, and the deck is fixed after each. Three at most: a deck
+that needs a fourth has a problem the chairman should hear about.
+
+1. **numbers**: every figure on every slide traced to its claim, and set
+   beside the same fact on every other slide, the upside and the plan.
+2. **reader**: read cold in five minutes, as the owner. Titles only first:
+   do they tell the story? Then each slide: is there a sentence that needs
+   another slide to make sense? A word he would not use? Two slides making
+   one point?
+
+Record each in `deck.rounds`: `{"lens": "numbers"|"reader", "by": <seat>,
+"found": <how many problems>, "fixed": "what changed"}`. It is the crew's
+record; no page prints it. Then the reviewer's own pass (`ppc-review-rubric`)
+walks every slide again.
 
 ## 5. Missing data changes the story (`gaps`)
 

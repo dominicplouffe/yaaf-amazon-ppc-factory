@@ -30,6 +30,13 @@ ads cannot fix?**
 | Competitor targeting the brand's own ASIN pages | Defend with own-ASIN product targeting if it converts |
 | Brand converts competitor ASIN targets cheaply | Conquest candidate; judge on cost per new customer |
 
+## On the deck: one mention
+
+His price beside the rivals that win his searches is quick to chart, and
+table stakes to show. It is not a finding: nothing here measures quality,
+so a price gap never proves why a shopper chose. It gets one
+`price_position` slide at most, tier `context`, never in "our read".
+
 ## Cautions
 
 - Use only Amazon's data (catalog, offers, competitive summary, SQP). Do not

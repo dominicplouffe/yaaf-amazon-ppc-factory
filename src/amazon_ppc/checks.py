@@ -27,6 +27,7 @@ import re
 from collections import defaultdict
 
 from amazon_ppc import data as D
+from amazon_ppc import ppckit as K
 
 #: Rows kept under each finding, most money first: all of them, so the
 #: workbook's totals are the finding's totals, up to a size a sheet can hold.
@@ -153,30 +154,56 @@ def baseline(ctx: Context) -> dict:
 
 
 def search_term_waste(ctx: Context) -> list[dict]:
-    rows = []
+    """Terms that sold nothing on enough clicks, for long enough. With the
+    period before the window on file, a term counts only when it also ran
+    there without an order (`ppckit.sustained`): a term that started last week
+    is not waste yet, however many clicks it has."""
+    earlier = ctx.bundle.get("search_terms_prior")
+    before = {(r["query"], r["ad_group_id"]): r for r in earlier or []}
+    rows, young = [], 0
     for r in ctx.bundle.get("search_terms") or []:
-        if r["clicks"] >= ctx.click_floor and r["ad_orders"] == 0 and r["spend"] > 0:
-            rows.append({"query": r["query"], "campaign": ctx.name(r["campaign_id"]),
-                         "ad_group_id": r["ad_group_id"], "clicks": int(r["clicks"]),
-                         "spend": round(r["spend"], 2)})
+        if not (r["clicks"] >= ctx.click_floor and r["ad_orders"] == 0 and r["spend"] > 0):
+            continue
+        if earlier is not None and ctx.cvr:
+            b = before.get((r["query"], r["ad_group_id"]))
+            verdict = K.sustained(
+                {"clicks": r["clicks"], "orders": 0, "spend": r["spend"]},
+                {"clicks": b["clicks"], "orders": b["ad_orders"], "spend": b["spend"]}
+                if b else None, cvr=ctx.cvr, days=ctx.days)["verdict"]
+            if verdict != "waste":
+                young += 1
+                continue
+        rows.append({"query": r["query"], "campaign": ctx.name(r["campaign_id"]),
+                     "ad_group_id": r["ad_group_id"], "clicks": int(r["clicks"]),
+                     "spend": round(r["spend"], 2)})
     if not rows:
         return []
     rows.sort(key=lambda x: -x["spend"])
     spend = sum(x["spend"] for x in rows)
     clicks = sum(x["clicks"] for x in rows)
     monthly = spend * ctx.monthly
+    proven = earlier is not None
+    how_long = (f" None sold in the {ctx.days} days before either, so each has gone "
+                f"{2 * ctx.days} days without an order."
+                + (f" {_n(young, 'more term')} with no order in the window "
+                   f"{'is' if young == 1 else 'are'} left out: too new, or sold before."
+                   if young else "")
+                if proven else
+                " The period before the window was not on file, so how long each has run "
+                "is not known: check that before calling any of them waste.")
     return [_finding(
         "search_term_waste", 1,
         what=f"Negate {_n(len(rows), 'search term')} that {'has' if len(rows) == 1 else 'have'} had enough clicks and sold nothing.",
         evidence=(f"{_n(len(rows), 'search term')} spent {_money(spend)} on {clicks:,} clicks with no "
                   f"orders over {ctx.days} days. Each had at least {ctx.click_floor} clicks — "
                   f"{CLICKS_PER_ORDER_MULTIPLE}× the clicks one order takes at this account's "
-                  f"{_pct(ctx.cvr)} conversion rate."),
+                  f"{_pct(ctx.cvr)} conversion rate." + how_long),
         figure=spend, count=clicks,
         action="Add each as a negative exact in the ad group that bought it; review any that "
                "are launch or brand terms before negating.",
         effect=monthly, effect_kind="saving",
-        confidence="high" if min(x["clicks"] for x in rows) >= 2 * ctx.click_floor else "medium",
+        confidence="high" if proven and min(x["clicks"] for x in rows) >= 2 * ctx.click_floor
+        else "medium",
         would_change="An order on any of these terms in the next 30 days at their click volume.",
         tables=("search_terms",), rows=rows)]
 
@@ -595,3 +622,78 @@ def pools(bundle: dict) -> list[dict]:
                     "evidence": f"{len(harvest)} harvest candidates: {_money(sales)} in sales "
                                 f"at {_pct(spend / sales)} ACOS."})
     return out
+
+
+# ── readings: what the deck's newer slides start from ───────────────────────────
+#
+# Leads for the analysts, like everything here: which advertised products sell
+# their siblings, whether the top of search pays, the brand's share of its
+# searches and where it is not won, and a first sizing of the upside. Each is
+# None when its table was not pulled, so nothing is read from nothing.
+
+
+def readings(bundle: dict) -> dict:
+    ctx = Context(bundle)
+    out: dict = {"heroes": None, "top_of_search": None, "market_share": None}
+    prods = bundle.get("products")
+    if prods and any(p.get("ad_sales_same_sku") is not None for p in prods):
+        rows = [{"asin": p["asin"], "parent": p.get("parent_asin"), "title": p.get("title"),
+                 "spend": p.get("spend"), "clicks": p.get("clicks"),
+                 "impressions": p.get("impressions"), "ad_sales": p.get("ad_sales"),
+                 "same_sku_sales": p.get("ad_sales_same_sku"), "ad_orders": p.get("ad_orders")}
+                for p in prods]
+        halo = K.halo(rows)
+        doors = [r for r in halo["rows"] if r["role"] == "door"]
+        halo["rows"] = halo["rows"][:ROWS]
+        out["heroes"] = {
+            **halo, "candidates": K.door_candidates(rows)[:50],
+            "pattern": K.shared_words(
+                [r["title"] for r in doors if r.get("title")],
+                [r["title"] for r in halo["rows"] if r["role"] == "self" and r.get("title")]),
+            "fields": sorted(set(D.SOURCE_FIELDS["products"])),
+            "note": "A door is an advertised product whose ad sales went mostly to its "
+                    "siblings. A candidate is clicked more than its siblings and gets under "
+                    "half the family's spend: a test, not a result."}
+    if bundle.get("placements"):
+        tos = K.top_of_search(bundle["placements"], bundle.get("placements_prior"))
+        tos["fields"] = sorted(set(D.SOURCE_FIELDS["placements"]))
+        tos["multipliers"] = sum(1 for c in ctx.campaigns.values()
+                                 if (c.get("placement_top_pct") or 0) > 0)
+        out["top_of_search"] = tos
+    if bundle.get("search_market"):
+        by_query: dict[str, dict] = {}
+        for r in bundle["search_market"]:
+            q = by_query.setdefault(_norm(r["query"]), {"query": _norm(r["query"])})
+            for k, v in r.items():
+                if k != "query" and v is not None:
+                    q[k] = q.get(k, 0.0) + v
+        gaps = K.share_gaps(list(by_query.values()))
+        gaps["rows"] = gaps["rows"][:ROWS]
+        gaps["fields"] = sorted(set(D.SOURCE_FIELDS["search_market"]))
+        out["market_share"] = gaps
+    return out
+
+
+def upside(findings: dict, forecast: dict | None, readings_: dict) -> dict:
+    """A first sizing of what the audit could be worth a month: spend that has
+    been bad long enough to stop, and spend the forecast says fits at today's
+    efficiency. Savings count only from high-confidence findings; the rest
+    are named as unproven. A lead to test, never a promise."""
+    proven = [f for fs in findings.values() for f in fs
+              if f["effect_kind"] == "saving" and f["confidence"] == "high"]
+    unproven = [f for fs in findings.values() for f in fs
+                if f["effect_kind"] == "saving" and f["confidence"] != "high"]
+    fits = None
+    for tier in (forecast or {}).get("tiers") or []:
+        at = tier.get("at_acos") or {}
+        if at.get("absorbable_usd"):
+            fits = {"spend_usd": at["absorbable_usd"], "sales_usd": at.get("expected_sales_usd")}
+    share = (readings_.get("market_share") or {})
+    return {"waste_monthly_usd": round(sum(f["expected_monthly_effect_usd"] for f in proven), 2),
+            "waste_from": [f["platform_id"] for f in proven],
+            "unproven_monthly_usd": round(sum(f["expected_monthly_effect_usd"]
+                                              for f in unproven), 2),
+            "growth": fits,
+            "share_headroom_purchases": round(sum(r["headroom_purchases"] or 0
+                                                  for r in share.get("rows") or []), 1)
+            if share else None}

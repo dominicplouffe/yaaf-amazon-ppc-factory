@@ -65,3 +65,37 @@ def test_the_backtest_beats_the_naive_guess_on_a_known_curve():
     assert tested["band_measured"] and tested["campaigns_with_spend_moves"] >= 5
     assert tested["model_error"] < tested["naive_error"]
     assert tested["model_error"] < 0.08
+
+
+def test_the_first_pass_reads_doors_placements_and_share_and_sizes_the_upside():
+    from amazon_ppc import checks
+
+    bundle = _pulled()
+    reads = checks.readings(bundle)
+    assert reads["heroes"]["doors"] == 1 and reads["heroes"]["rows"][0]["asin"] == "B0AAAAAAA1"
+    assert reads["top_of_search"]["read"] in ("pays", "even")
+    assert reads["top_of_search"]["before"] is not None
+    assert reads["market_share"]["rows"][0]["pattern"] == "rarely_seen"
+    up = checks.upside(checks.run(bundle)["findings"], None, reads)
+    # Only what has been bad through both periods is counted as waste.
+    assert up["waste_from"] == ["P-search_term_waste-1"] and up["waste_monthly_usd"] > 0
+    assert up["share_headroom_purchases"] > 0
+    # A table that was not pulled is read as nothing, never as zero.
+    for table in ("search_market", "placements"):
+        bundle[table] = None
+    for p in bundle["products"]:
+        p["ad_sales_same_sku"] = None
+    assert checks.readings(bundle) == {"heroes": None, "top_of_search": None,
+                                       "market_share": None}
+
+
+def test_a_term_that_only_started_this_window_is_not_called_waste():
+    from amazon_ppc import checks
+
+    bundle = _pulled()
+    bundle["search_terms_prior"] = [r for r in bundle["search_terms_prior"]
+                                    if not r["query"].startswith("free widget")]
+    assert "search_term_waste" not in checks.run(bundle)["findings"]
+    bundle["search_terms_prior"] = None       # the earlier period is not on file
+    (f,) = checks.run(bundle)["findings"]["search_term_waste"]
+    assert f["confidence"] == "medium" and "is not known" in f["evidence"]

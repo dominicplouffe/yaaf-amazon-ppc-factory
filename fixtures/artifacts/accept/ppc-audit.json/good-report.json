@@ -261,6 +261,33 @@
      "artifact": "ppc-data.json"
     }
    ]
+  },
+  {
+   "id": "C30",
+   "kind": "opportunity",
+   "area": "campaigns",
+   "confidence": "medium",
+   "monthly_usd": null,
+   "statement": "The Widget's ads sold $30,000, and $18,000 of that was the Gadget: 60% of what its clicks sell is the other product, on 1,000 orders.",
+   "evidence": [
+    {
+     "fields": [
+      "asin",
+      "ad_sales",
+      "attributed_sales_7d_same_sku",
+      "attributed_conversions_7d",
+      "cost"
+     ],
+     "script": "analysis/halo.py",
+     "artifact": "ppc-data.json"
+    }
+   ],
+   "sample": {
+    "days": 60,
+    "clicks": 12000,
+    "orders": 1000,
+    "earlier_period": true
+   }
   }
  ],
  "moves": [
@@ -740,7 +767,8 @@
        "shown": "0.7%",
        "tone": "bad"
       }
-     ]
+     ],
+     "unit": "%"
     },
     "takeaways": [
      "Only 0.7% of spend buys clicks that never sell.",
@@ -781,6 +809,54 @@
     "source": "Amazon Ads search term report, Sep 1 to Oct 30"
    },
    {
+    "id": "S11",
+    "slot": "hero_products",
+    "tier": "insight",
+    "title": "Your Widget ad mostly sells the Gadget",
+    "sub": "What Widget ads sold, by the product bought. Last 60 days.",
+    "exhibit": {
+     "kind": "split",
+     "title": "What a Widget ad sells",
+     "unit": "%",
+     "rows": [
+      {
+       "label": "The Gadget",
+       "value": 60,
+       "shown": "60%",
+       "tone": "good"
+      },
+      {
+       "label": "The Widget itself",
+       "value": 40,
+       "shown": "40%",
+       "tone": "base"
+      }
+     ]
+    },
+    "takeaways": [
+     "Shoppers click the Widget and buy the Gadget.",
+     "Judge the Widget ad on both, or it looks weak."
+    ],
+    "claims": [
+     "C30"
+    ],
+    "source": "Amazon Ads advertised product report, Sep 1 to Oct 30",
+    "example": {
+     "of": "What Widget ads sold",
+     "rows": [
+      [
+       "All sales from Widget ads",
+       "$30,000"
+      ],
+      [
+       "Of that, the Gadget",
+       "$18,000"
+      ]
+     ],
+     "so": "Six dollars in ten went to the other product."
+    }
+   },
+   {
     "id": "S7",
     "slot": "finding",
     "tier": "insight",
@@ -804,7 +880,8 @@
        "shown": "41%",
        "tone": "bad"
       }
-     ]
+     ],
+     "unit": "%"
     },
     "takeaways": [
      "Two cheap campaigns go dark each afternoon.",
@@ -813,7 +890,25 @@
     "claims": [
      "C8"
     ],
-    "source": "Amazon Ads campaign report by hour, Sep 1 to Oct 30"
+    "source": "Amazon Ads campaign report by hour, Sep 1 to Oct 30",
+    "example": {
+     "of": "Two campaigns on one daily budget",
+     "rows": [
+      [
+       "The one that stops by 2 pm",
+       "16% ACoS"
+      ],
+      [
+       "The one that runs all day",
+       "41% ACoS"
+      ],
+      [
+       "Sales missed a month",
+       "$900"
+      ]
+     ],
+     "so": "The cheap campaign goes dark first."
+    }
    },
    {
     "id": "S8",
@@ -844,7 +939,21 @@
     "claims": [
      "C3"
     ],
-    "source": "Amazon repeat purchase report, Sep 1 to Oct 30"
+    "source": "Amazon repeat purchase report, Sep 1 to Oct 30",
+    "example": {
+     "of": "One new buyer",
+     "rows": [
+      [
+       "On the first order",
+       "90% ACoS"
+      ],
+      [
+       "Over 12 months of orders",
+       "30% ACoS"
+      ]
+     ],
+     "so": "The first sale looks dear; the buyer is not."
+    }
    },
    {
     "id": "S9",
@@ -868,7 +977,8 @@
        "shown": "22%",
        "tone": "base"
       }
-     ]
+     ],
+     "unit": "%"
     },
     "takeaways": [
      "The 50% bid boost buys no better sales.",
@@ -877,7 +987,25 @@
     "claims": [
      "C9"
     ],
-    "source": "Amazon Ads placement report, Sep 1 to Oct 30"
+    "source": "Amazon Ads placement report, Sep 1 to Oct 30",
+    "example": {
+     "of": "Every campaign's top-of-search setting",
+     "rows": [
+      [
+       "Extra paid for the top",
+       "50%"
+      ],
+      [
+       "ACoS at the top",
+       "22%"
+      ],
+      [
+       "ACoS everywhere else",
+       "22%"
+      ]
+     ],
+     "so": "The premium buys the same sale."
+    }
    },
    {
     "id": "S10",
@@ -966,6 +1094,42 @@
     "slot": "search_share",
     "handled": "recommended",
     "note": "No search query data connected; the ask covers it."
+   },
+   {
+    "slot": "share_opportunity",
+    "handled": "recommended",
+    "note": "No search query data connected; the same ask covers it."
+   }
+  ],
+  "upside": {
+   "title": "What acting on this is worth",
+   "items": [
+    {
+     "kind": "growth",
+     "label": "More sales a month",
+     "value": "$1,300",
+     "text": "From two budgets that run out and four terms with no keyword.",
+     "claims": [
+      "C7",
+      "C8"
+     ],
+     "monthly_usd": 1300
+    }
+   ],
+   "note": "Each figure is a claim in the full report, with its proof."
+  },
+  "rounds": [
+   {
+    "lens": "numbers",
+    "by": "Wren",
+    "found": 2,
+    "fixed": "Two rounded figures now match their claims."
+   },
+   {
+    "lens": "reader",
+    "by": "Nadia",
+    "found": 1,
+    "fixed": "One title rewritten so it reads without the slide before it."
    }
   ]
  }

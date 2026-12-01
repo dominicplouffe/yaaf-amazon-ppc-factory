@@ -17,6 +17,11 @@ have predicted this account's own past?
     k.economics.lifetime_sales(30, 27, repeat_rate=0.41)       # sales, never profit
     k.bids.target_bid(order_value=34, cvr=0.15, target_acos=0.28)
     k.forecast.allocate(pools, baseline, window_days=60)
+    k.products.halo(rows)            # which advertised products sell their siblings
+    k.products.door_candidates(rows) # the variant shoppers click most, under-advertised
+    k.spend.sustained(now, before, cvr=0.1, days=60)   # waste only if long and loud
+    k.placement.top_of_search(now, before)
+    k.share.gaps(search_query_rows)  # market share, and where it is not won
     k.forecast.backtest(campaign_daily)
 """
 
@@ -26,7 +31,7 @@ import math
 from dataclasses import dataclass
 from types import SimpleNamespace
 
-VERSION = "2026.11.1"
+VERSION = "2026.12.1"
 #: The tiers of extra monthly spend an audit prices, in dollars.
 SCALE_TIERS = (10_000, 25_000, 50_000, 100_000)
 
@@ -246,6 +251,295 @@ def placement_multiplier(base_bid: float, wanted_bid: float) -> int:
 
 bids = SimpleNamespace(target_bid=target_bid, budget_for_full_day=budget_for_full_day,
                        placement_multiplier=placement_multiplier)
+
+
+# ── products: what is advertised against what is bought ─────────────────────────
+#
+# Amazon credits an ad with every product of the brand the shopper then buys.
+# "Same SKU" sales are those of the advertised product itself; the rest went to
+# a sibling. A product whose ad mostly sells its siblings is a door into the
+# family: judge it on everything its clicks sell, never on its own sales alone.
+
+HERO_OTHER_SHARE = 0.4
+HERO_MIN_ORDERS = 10
+DOOR_MIN_IMPRESSIONS = 2000
+DOOR_CTR_LIFT = 1.25
+DOOR_MAX_SPEND_SHARE = 0.5
+
+
+def _ratio(a, b):
+    return a / b if b else None
+
+
+def halo(rows: list[dict], *, min_orders: int = HERO_MIN_ORDERS,
+         other_share: float = HERO_OTHER_SHARE) -> dict:
+    """For each advertised product: how much of what its ads sold was another
+    product of the brand. Rows carry asin, spend, clicks, impressions, ad_sales,
+    same_sku_sales, ad_orders (and parent, title when known). `role` is "door"
+    when at least `other_share` of its ad sales went to siblings on at least
+    `min_orders` orders, "self" when it mostly sells itself, "thin" below the
+    order floor: a thin row is not a result."""
+    out, tot_sales, tot_same = [], 0.0, 0.0
+    for r in rows:
+        sales = float(r.get("ad_sales") or 0)
+        same = r.get("same_sku_sales")
+        if same is None or sales <= 0:
+            continue
+        same = min(float(same), sales)
+        spend, orders = float(r.get("spend") or 0), float(r.get("ad_orders") or 0)
+        share = 1 - same / sales
+        tot_sales += sales
+        tot_same += same
+        out.append({"asin": r.get("asin"), "parent": r.get("parent"), "title": r.get("title"),
+                    "spend": round(spend, 2), "ad_sales": round(sales, 2),
+                    "same_sku_sales": round(same, 2), "other_sku_sales": round(sales - same, 2),
+                    "other_sku_share": round(share, 4), "ad_orders": orders,
+                    "acos": _ratio(spend, sales), "acos_same_sku": _ratio(spend, same),
+                    "ctr": _ratio(float(r.get("clicks") or 0), float(r.get("impressions") or 0)),
+                    "role": "thin" if orders < min_orders else
+                            "door" if share >= other_share else "self"})
+    out.sort(key=lambda x: -x["other_sku_sales"])
+    doors = [x for x in out if x["role"] == "door"]
+    return {"ad_sales": round(tot_sales, 2), "same_sku_sales": round(tot_same, 2),
+            "other_sku_share": round(1 - tot_same / tot_sales, 4) if tot_sales else None,
+            "doors": len(doors),
+            "door_ad_sales": round(sum(x["ad_sales"] for x in doors), 2),
+            "rows": out}
+
+
+def door_candidates(rows: list[dict], *, min_impressions: int = DOOR_MIN_IMPRESSIONS,
+                    lift: float = DOOR_CTR_LIFT) -> list[dict]:
+    """Inside each product family (rows sharing `parent`): the variant shoppers
+    click more than its siblings, and how little of the family's ad spend it
+    gets. A candidate needs enough impressions on both sides, a click rate at
+    least `lift` times the siblings', a difference chance does not explain, and
+    under half the family's spend. It is a test to run, not a result."""
+    families: dict[str, list[dict]] = {}
+    for r in rows:
+        if r.get("parent") and float(r.get("impressions") or 0) > 0:
+            families.setdefault(str(r["parent"]), []).append(r)
+    out = []
+    for parent, kids in families.items():
+        if len(kids) < 2:
+            continue
+        spend = sum(float(k.get("spend") or 0) for k in kids)
+        for k in kids:
+            imp, clk = float(k["impressions"]), float(k.get("clicks") or 0)
+            rest_imp = sum(float(x["impressions"]) for x in kids if x is not k)
+            rest_clk = sum(float(x.get("clicks") or 0) for x in kids if x is not k)
+            if imp < min_impressions or rest_imp < min_impressions or not rest_clk:
+                continue
+            test = rate_change(rest_clk, rest_imp, clk, imp)
+            share = _ratio(float(k.get("spend") or 0), spend)
+            if clk / imp >= lift * (rest_clk / rest_imp) and test["significant"] \
+                    and share is not None and share < DOOR_MAX_SPEND_SHARE:
+                out.append({"parent": parent, "asin": k.get("asin"), "title": k.get("title"),
+                            "ctr": clk / imp, "siblings_ctr": rest_clk / rest_imp,
+                            "ctr_lift": (clk / imp) / (rest_clk / rest_imp),
+                            "p_value": test["p_value"], "spend_share": round(share, 4),
+                            "siblings": len(kids) - 1})
+    out.sort(key=lambda x: -x["ctr_lift"])
+    return out
+
+
+def shared_words(doors: list[str], others: list[str], *, min_share: float = 0.6) -> list[dict]:
+    """Words that most door products' titles carry and most other titles do
+    not: the pattern, if there is one ("1 pack", "red", "8x10"). Needs at least
+    three doors; fewer is an anecdote."""
+    def words(t):
+        return set(w for w in "".join(c.lower() if c.isalnum() else " " for c in t).split()
+                   if len(w) > 1 or w.isdigit())
+    if len(doors) < 3 or not others:
+        return []
+    d, o = [words(t) for t in doors], [words(t) for t in others]
+    out = []
+    for w in set().union(*d):
+        in_d = sum(w in t for t in d) / len(d)
+        in_o = sum(w in t for t in o) / len(o)
+        if in_d >= min_share and in_o <= in_d / 2:
+            out.append({"word": w, "in_doors": round(in_d, 3), "in_others": round(in_o, 3)})
+    out.sort(key=lambda x: (-(x["in_doors"] - x["in_others"]), x["word"]))
+    return out
+
+
+products = SimpleNamespace(halo=halo, door_candidates=door_candidates,
+                           shared_words=shared_words)
+
+
+# ── spend: waste is long and loud, or it is not waste ───────────────────────────
+
+WASTE_MIN_DAYS = 30
+WASTE_MIN_PERIOD_CLICKS = 5
+OVER_MIN_ORDERS = 5
+
+
+def sustained(now: dict, before: dict | None, *, cvr: float, days: int,
+              limit_acos: float | None = None) -> dict:
+    """Is this target, term or campaign bad for long enough, on enough volume,
+    to act on? `now` and `before` are {clicks, orders, spend, sales} for the
+    window and for the period before it of the same length; `days` is the
+    window's length. Verdicts:
+
+    waste      no orders in either period, on enough clicks that luck is under
+               1 in 20 at the account's conversion rate, over 30 days or more
+    over       sells, but above `limit_acos` in both periods on 5+ orders each
+    too_new    it did not run (or barely ran) in the earlier period
+    too_thin   too few clicks or orders to tell
+    fine       none of the above
+
+    Only waste and over are safe to call a saving."""
+    clicks, orders = float(now.get("clicks") or 0), float(now.get("orders") or 0)
+    need = clicks_needed(cvr) if 0 < cvr < 1 else None
+    if days < WASTE_MIN_DAYS:
+        return {"verdict": "too_new", "why": f"the window is {days} days; {WASTE_MIN_DAYS} needed"}
+    if before is None or float(before.get("clicks") or 0) < WASTE_MIN_PERIOD_CLICKS:
+        return {"verdict": "too_new", "why": "it barely ran in the period before"}
+    b_clicks, b_orders = float(before["clicks"]), float(before.get("orders") or 0)
+    if orders == 0 and b_orders == 0:
+        total = clicks + b_clicks
+        if need is None or total < need:
+            return {"verdict": "too_thin", "clicks": total, "clicks_needed": need,
+                    "why": "a streak this short happens by chance"}
+        return {"verdict": "waste", "clicks": total, "clicks_needed": need,
+                "days": 2 * days, "luck": zero_order_probability(total, cvr),
+                "monthly_usd": round(float(now.get("spend") or 0) * 30 / days, 2),
+                "why": f"no order on {total:.0f} clicks over {2 * days} days"}
+    if limit_acos is not None:
+        a_now = _ratio(float(now.get("spend") or 0), float(now.get("sales") or 0))
+        a_bef = _ratio(float(before.get("spend") or 0), float(before.get("sales") or 0))
+        if min(orders, b_orders) < OVER_MIN_ORDERS:
+            return {"verdict": "too_thin", "why": "under 5 orders in a period"}
+        if a_now is not None and a_bef is not None and a_now > limit_acos < a_bef:
+            sales = float(now.get("sales") or 0)
+            return {"verdict": "over", "acos": a_now, "acos_before": a_bef, "days": 2 * days,
+                    "monthly_usd": round((float(now["spend"]) - sales * limit_acos) * 30 / days, 2),
+                    "why": f"over {limit_acos:.0%} in both periods"}
+    return {"verdict": "fine", "why": "it sells within the limit, or did in one period"}
+
+
+spend = SimpleNamespace(sustained=sustained)
+
+
+# ── placement: does the top of search pay? ──────────────────────────────────────
+
+TOS_MIN_CLICKS = 200
+TOS_WORSE = 1.15
+
+
+def _place(rows) -> dict:
+    t = {k: sum(float(r.get(k) or 0) for r in rows)
+         for k in ("impressions", "clicks", "spend", "ad_sales", "ad_orders")}
+    t.update(acos=_ratio(t["spend"], t["ad_sales"]), cvr=_ratio(t["ad_orders"], t["clicks"]),
+             cpc=_ratio(t["spend"], t["clicks"]), ctr=_ratio(t["clicks"], t["impressions"]))
+    return t
+
+
+def top_of_search(now: list[dict], before: list[dict] | None = None) -> dict:
+    """The top of search against every other placement, now and (when given)
+    in the period before. Rows carry placement, impressions, clicks, spend,
+    ad_sales, ad_orders. `read` is "pays" (ACoS at or under the rest), "does_not_pay"
+    (ACoS over 1.15 times the rest), "even", "not_used" (under 5% of spend), or
+    "unclear" when either side has under 200 clicks: leave an unclear reading
+    off the deck."""
+    def side(rows):
+        top = [r for r in rows if "top" in str(r.get("placement", "")).lower()]
+        rest = [r for r in rows if r not in top]
+        t, o = _place(top), _place(rest)
+        total = t["spend"] + o["spend"]
+        t["spend_share"] = _ratio(t["spend"], total)
+        return t, o
+
+    top, rest = side(now)
+    out = {"top": top, "rest": rest, "before": None}
+    if before:
+        b_top, b_rest = side(before)
+        out["before"] = {"top": b_top, "rest": b_rest}
+    if min(top["clicks"], rest["clicks"]) < TOS_MIN_CLICKS:
+        out["read"] = "not_used" if (top["spend_share"] or 0) < 0.05 and \
+            rest["clicks"] >= TOS_MIN_CLICKS else "unclear"
+        return out
+    out["cvr_test"] = rate_change(rest["ad_orders"], rest["clicks"],
+                                  top["ad_orders"], top["clicks"])
+    if top["acos"] is None or rest["acos"] is None:
+        out["read"] = "unclear"
+    elif top["acos"] <= rest["acos"]:
+        out["read"] = "pays"
+    elif top["acos"] > TOS_WORSE * rest["acos"]:
+        out["read"] = "does_not_pay"
+    else:
+        out["read"] = "even"
+    return out
+
+
+placement = SimpleNamespace(top_of_search=top_of_search)
+
+
+# ── share: the market, the brand's part of it, and where it is not won ──────────
+
+SHARE_MIN_PURCHASES = 50
+SHARE_ABSENT = 0.01
+SHARE_DROP = 0.7
+
+
+def share_gaps(rows: list[dict], *, min_purchases: int = SHARE_MIN_PURCHASES,
+               gain: float = 0.10) -> dict:
+    """Market share by search query, from Search Query Performance rows:
+    query, market_impressions, brand_impressions, market_clicks, brand_clicks,
+    market_purchases, brand_purchases (and ad_spend when joined). Queries
+    under `min_purchases` market purchases are pooled out as noise. Each row
+    gets its three shares and a `pattern`:
+
+    absent         under 1% of impressions: the brand is not in the search
+    rarely_seen    wins its share of purchases when seen, seen too little:
+                   ads and rank; this is where new money goes
+    not_clicked    seen, clicked less than its share: image, price, rating
+    not_bought     clicked, bought less than its share: page, offer, reviews
+    holding        no step loses share
+
+    `headroom_purchases` (rarely_seen only) is what `gain` more points of
+    impression share would sell at today's win rate; it is a ceiling for the
+    forecast, never a promise."""
+    out, m_p, b_p = [], 0.0, 0.0
+    for r in rows:
+        mp = float(r.get("market_purchases") or 0)
+        mi, mc = float(r.get("market_impressions") or 0), float(r.get("market_clicks") or 0)
+        if mp < min_purchases or not mi or not mc:
+            continue
+        bp = float(r.get("brand_purchases") or 0)
+        i_s = float(r.get("brand_impressions") or 0) / mi
+        c_s = float(r.get("brand_clicks") or 0) / mc
+        p_s = bp / mp
+        m_p += mp
+        b_p += bp
+        head = None
+        if i_s < SHARE_ABSENT:
+            pattern, lever = "absent", "add the search, if the product fits it"
+        elif c_s < SHARE_DROP * i_s:
+            pattern, lever = "not_clicked", "main image, price shown, rating"
+        elif p_s < SHARE_DROP * c_s:
+            pattern, lever = "not_bought", "detail page, offer, reviews"
+        elif p_s >= i_s:
+            pattern, lever = "rarely_seen", "more ad coverage and rank"
+            head = mp * (p_s / i_s) * min(i_s + gain, 1.0) - bp
+        else:
+            pattern, lever = "holding", "keep"
+        out.append({"query": r.get("query"), "market_purchases": mp, "brand_purchases": bp,
+                    "impression_share": round(i_s, 4), "click_share": round(c_s, 4),
+                    "purchase_share": round(p_s, 4), "pattern": pattern, "lever": lever,
+                    "headroom_purchases": round(head, 1) if head is not None else None,
+                    "missed_purchases": round(mp - bp, 1),
+                    "ad_spend": r.get("ad_spend")})
+    out.sort(key=lambda x: (-(x["headroom_purchases"] or 0), -x["missed_purchases"]))
+    return {"market_purchases": round(m_p, 1), "brand_purchases": round(b_p, 1),
+            "purchase_share": round(b_p / m_p, 4) if m_p else None,
+            "queries": len(out),
+            "by_pattern": {p: round(sum(x["market_purchases"] for x in out if x["pattern"] == p), 1)
+                           for p in ("absent", "rarely_seen", "not_clicked", "not_bought",
+                                     "holding")},
+            "rows": out}
+
+
+share = SimpleNamespace(gaps=share_gaps)
 
 
 # ── forecast ────────────────────────────────────────────────────────────────────

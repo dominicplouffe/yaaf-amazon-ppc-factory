@@ -1,6 +1,6 @@
 ---
 name: ppc-review-rubric
-description: Load when reviewing a draft Amazon PPC audit (reviewer seats). The thirteen-criterion "$60k test" rubric, how to re-derive load-bearing numbers from receipts and scripts, and how to publish ppc-audit-review.json. The audit stays a draft until a review passes.
+description: Load when reviewing a draft Amazon PPC audit (reviewer seats). The fifteen-criterion "$60k test" rubric, how to re-derive load-bearing numbers from receipts and scripts, and how to publish ppc-audit-review.json. The audit stays a draft until a review passes.
 ---
 
 # Reviewing an audit: the $60k test
@@ -20,7 +20,7 @@ is in the top three, the economics page or a scale tier):
 3. Record what you got. A difference over 5% (or over the claim's own stated
    range) fails the claim.
 
-## Grade the thirteen criteria
+## Grade the fifteen criteria
 
 Each is `pass`, `fail` or `n/a` (with why n/a), with a note saying what you
 checked.
@@ -41,6 +41,14 @@ checked.
 
 | R12 | **Follows the owner** | An answer in `owner_inputs` not recorded as a directive, or recorded as a weaker one than he gave ("don't talk about cost" as a note); the read-back missing from `deck.told`; a finding that argues with what he said instead of asking him once; his target replaced by one the audit derived; the profile contradicting what he said about his business |
 | R13 | **Tells him something new** | Read `deck.read` and the finding slides as the owner: would he, or a competent in-house PPC manager, already know it from the console? Fails when fewer than three findings are news, when the obvious is dressed as insight (a high-ACoS campaign, zero-order terms, missing negatives), or when the deck is a vitamin brand's story fitted onto a business that does not work that way |
+| R14 | **Numbers agree** | Walk the deck slide by slide. Fails when a figure on a slide is not its claim's (beyond rounding); one fact shows two numbers anywhere across the slides, the upside, the plan and the cover; parts do not add to their whole; a period is wrong or missing ("two years" over one); a chart puts two measures on one axis; an upside figure is more than its claims prove; anything is called waste without 30 days, 100 clicks and the period before |
+| R15 | **Read in five minutes** | Read it cold, once, as the owner. Fails when the titles alone do not tell the story; two slides make one point; a sentence needs another slide to make sense ("the day-14 read shows how much"); a slide carries more than he can take in ten seconds; a complex finding is told in words alone, with no real case from the account showing it happen (`example`), or its example is the most extreme case dressed as typical; the deck never says what acting on it is worth, or says it without a claim |
+
+For R14, record what you traced in `slides`: one entry per slide of the
+deck, `ok` or `fix`, with a note naming the figures and their claims. The
+gate refuses a review that skips a slide, and a pass that leaves one to fix.
+`deck.rounds` says two passes were made before you: check that what they say
+was fixed is fixed.
 
 For R12, take each `owner_inputs` answer and find its directive, then search
 the pages for what it forbids, in other words than the gate's list: the gate
@@ -71,6 +79,8 @@ missing. Do not soften it.
 {"subject_sha256": "<sha256 of the ppc-audit.json version you reviewed>",
  "verdict": "pass" | "return",
  "criteria": {"R1": {"verdict": "pass", "note": "..."}, "...": {}},
+ "slides": [{"id": "S1", "verdict": "ok" | "fix",
+             "note": "47% is C2's; the trend's last column is C2's October"}],
  "rederived": [{"claim": "C3", "value": 6310,
                 "note": "re-ran analysis/budget.py on receipt ..."},
                {"claim": "C5", "matches": true, "note": "a forecast: re-ran the backtest"}],
@@ -85,5 +95,5 @@ once your reading agrees. `plugin_describe` shows this shape too.
 The platform refuses a review of a version that is not the latest audit, a
 review by a seat that published that audit's exact content, a `pass` that
 skips a load-bearing claim, and a `pass` whose number is more than 5% from the
-audit's own. Then it checks the rubric: all thirteen criteria judged, and no `pass`
+audit's own. Then it checks the rubric: all fifteen criteria judged, every slide checked, and no `pass`
 with a failed one.

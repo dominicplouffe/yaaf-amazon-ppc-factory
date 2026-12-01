@@ -53,7 +53,13 @@ looks like. None is a finding until this account's numbers, tested
    multipliers pays the same for unequal clicks. Read each placement's ACoS
    against the modifier the campaign sets on it: a costly placement with a
    raised modifier is fixed by cutting the modifier, not the keywords
-   (`t.placement`). Since 10 Aug 2026 existing SP
+   (`t.placement`). **Top of search** gets its own reading
+   (`ppckit.placement.top_of_search(now, before)`): what share of spend
+   reaches it, its ACoS and orders per click against the other placements,
+   and the same in the period before, so the deck can say whether he is
+   buying it, whether he used to, how it compares, and whether to try it.
+   If either side has under 200 clicks the read is `unclear`: leave it off
+   the deck rather than guess. Since 10 Aug 2026 existing SP
    campaigns are enrolled by default in off-Amazon creator placements, where
    placement adjustments do not apply — check their cost and sales.
 6. **Bidding strategy.** Down only; up and down (can raise bids up to 100%);
@@ -75,6 +81,23 @@ looks like. None is a finding until this account's numbers, tested
     movement, not on ACoS alone.
 11. **Halo and coverage.** Products with real sales and no ads; ads on products
     with no traffic; gateway ASINs that bring new customers to the brand.
+    **Doors.** Amazon credits an ad with every product of the brand the
+    shopper then buys; "same SKU" sales are the advertised product's own.
+    Compare the two for every advertised product
+    (`ppckit.products.halo`). A product whose ads mostly sell its siblings
+    is a door: shoppers click the red one and buy the blue, click the 1-pack
+    and buy the 6-pack. Judge a door on everything its clicks sell; on its
+    own sales it looks weak and gets cut, and the family's sales fall.
+    Then look for the pattern in the doors (`products.shared_words` on their
+    titles; size, colour, pack count, price point): "the smallest size of
+    each design is the door" is worth more than a list. And look for doors
+    not yet used (`products.door_candidates`): the variant shoppers click
+    more than its siblings that gets under half the family's spend. Weigh
+    what else each variant brings: the best click rate on the 1-pack, the
+    best Subscribe & Save uptake or order value on the 6-pack, is two jobs,
+    not one winner. A candidate is a test in the plan, never a result. This
+    is the deck's `hero_products` slide.
+
 12. **Dayparting.** Hourly conversion patterns. Most accounts have none worth
     acting on; say so when that is true.
 13. **AI shopping placements.** Since 2026, Sponsored Products and Brands can
