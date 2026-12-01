@@ -1,0 +1,1072 @@
+{
+ "account": "Acme",
+ "marketplace": "USA",
+ "account_type": "seller",
+ "window": {
+  "start": "2026-09-01",
+  "end": "2026-10-30"
+ },
+ "answer": {
+  "headline": "Healthy account under-investing in new customers.",
+  "top": [
+   "C3"
+  ],
+  "scale": "About $1,800 more a month fits.",
+  "worry": {
+   "owner": 1,
+   "response": "It is not. Wasted clicks are 0.7% of spend where the account prunes its keywords. The money you are losing is the sales two of your best campaigns miss after 14:00.",
+   "claims": [
+    "C6",
+    "C8"
+   ]
+  }
+ },
+ "business": {
+  "portrait": "Vitamins, $30 average, 41% of buyers reorder.",
+  "claims": [
+   "C2"
+  ]
+ },
+ "economics": {
+  "bands": [
+   {
+    "job": "acquire",
+    "today_acos": 31,
+    "target_acos": [
+     70,
+     110
+    ],
+    "basis": "12-month value of a new customer"
+   }
+  ],
+  "claims": [
+   "C2",
+   "C3"
+  ]
+ },
+ "chapters": [
+  {
+   "title": "New customers",
+   "takeaway": "A new customer is worth three first orders.",
+   "claims": [
+    "C3",
+    "C4"
+   ]
+  },
+  {
+   "title": "How the account is run",
+   "takeaway": "Built to cut waste, when you want new customers.",
+   "claims": [
+    "C6",
+    "C7",
+    "C8",
+    "C9"
+   ]
+  },
+  {
+   "title": "Forecast",
+   "takeaway": "Tested on your own history.",
+   "claims": [
+    "C5"
+   ]
+  }
+ ],
+ "claims": [
+  {
+   "id": "C1",
+   "kind": "context",
+   "area": "baseline",
+   "confidence": "high",
+   "statement": "$61,000 a month of ads at 27% ACoS and 9% TACoS.",
+   "evidence": [
+    {
+     "fields": [
+      "spend",
+      "sales"
+     ],
+     "artifact": "ppc-data.json"
+    }
+   ]
+  },
+  {
+   "id": "C2",
+   "kind": "context",
+   "area": "economics",
+   "confidence": "high",
+   "statement": "Orders average $30, and 41% of buyers reorder within 12 months.",
+   "evidence": [
+    {
+     "fields": [
+      "price",
+      "referral_fee",
+      "fba_fee"
+     ],
+     "artifact": "ppc-data.json"
+    }
+   ]
+  },
+  {
+   "id": "C3",
+   "kind": "opportunity",
+   "area": "lifetime_value",
+   "confidence": "medium",
+   "monthly_usd": 6400,
+   "statement": "Customers reorder: 90% ACoS on a first order is 30% ACoS over a buyer's 12 months of sales.",
+   "evidence": [
+    {
+     "fields": [
+      "repeat_customers",
+      "unique_customers"
+     ],
+     "script": "analysis/ltv.py",
+     "artifact": "ppc-data.json"
+    }
+   ],
+   "test": {
+    "method": "repeat-rate model, per ASIN, ±30% sensitivity",
+    "result": "ceiling 70-110%"
+   },
+   "falsifier": "repeat rate under 20% on the next quarter's cohort",
+   "rows": [
+    {
+     "asin": "B0A",
+     "repeat_rate": 0.41
+    }
+   ]
+  },
+  {
+   "id": "C4",
+   "kind": "works",
+   "area": "campaigns",
+   "confidence": "high",
+   "statement": "Exact-match generic campaigns convert at 14%.",
+   "evidence": [
+    {
+     "fields": [
+      "clicks",
+      "orders"
+     ],
+     "artifact": "ppc-data.json"
+    }
+   ]
+  },
+  {
+   "id": "C5",
+   "kind": "forecast",
+   "area": "scale",
+   "confidence": "medium",
+   "statement": "Spend-response curves fitted per pool on 120 days.",
+   "evidence": [
+    {
+     "fields": [
+      "date",
+      "spend",
+      "sales"
+     ],
+     "script": "analysis/forecast.py",
+     "artifact": "ppc-data.json"
+    }
+   ],
+   "test": {
+    "method": "backtest on 12 campaigns whose spend moved",
+    "result": "model missed by 14%, naive by 27%"
+   }
+  },
+  {
+   "id": "C6",
+   "kind": "works",
+   "area": "campaigns",
+   "confidence": "high",
+   "statement": "In the 8 campaigns where keywords with 13 or more clicks and no order have been paused, search terms with no order take 0.7% of spend; in the 2 campaigns where none has been paused they take 4.1%.",
+   "evidence": [
+    {
+     "fields": [
+      "search_term",
+      "campaign_id",
+      "clicks",
+      "cost",
+      "orders",
+      "state"
+     ],
+     "script": "analysis/waste.py",
+     "artifact": "ppc-data.json"
+    }
+   ],
+   "test": {
+    "method": "wasted share of spend in the 8 campaigns with paused zero-order keywords against the 2 with none, same 60 days, 9,600 clicks in all",
+    "result": "0.7% against 4.1%; the gap holds in each half of the window"
+   },
+   "falsifier": "the two groups' wasted share within a point of each other next month"
+  },
+  {
+   "id": "C7",
+   "kind": "opportunity",
+   "area": "campaigns",
+   "confidence": "medium",
+   "monthly_usd": 400,
+   "statement": "4 search terms sold $2,000 on 48 orders at 12% ACoS through broad match only; none has its own exact keyword.",
+   "evidence": [
+    {
+     "fields": [
+      "search_term",
+      "match_type",
+      "clicks",
+      "cost",
+      "sales",
+      "orders"
+     ],
+     "script": "analysis/harvest.py",
+     "artifact": "ppc-data.json"
+    }
+   ]
+  },
+  {
+   "id": "C8",
+   "kind": "opportunity",
+   "area": "campaigns",
+   "confidence": "medium",
+   "monthly_usd": 900,
+   "statement": "2 campaigns at 16% ACoS stop serving by 14:00 while 1 at 41% serves all day on the same daily budget.",
+   "evidence": [
+    {
+     "fields": [
+      "campaign_id",
+      "serving_hours",
+      "cost",
+      "sales",
+      "campaign_daily_budget"
+     ],
+     "script": "analysis/budget.py",
+     "artifact": "ppc-data.json"
+    }
+   ]
+  },
+  {
+   "id": "C9",
+   "kind": "fix",
+   "area": "campaigns",
+   "confidence": "medium",
+   "statement": "All 10 campaigns carry a 50% top-of-search adjustment, and top-of-search runs at the same 22% ACoS as the other placements on 4,500 clicks: the premium buys nothing.",
+   "evidence": [
+    {
+     "fields": [
+      "campaign_id",
+      "placement",
+      "placement_bid_adjustment",
+      "clicks",
+      "cost",
+      "sales"
+     ],
+     "script": "analysis/placements.py",
+     "artifact": "ppc-data.json"
+    }
+   ]
+  },
+  {
+   "id": "C30",
+   "kind": "opportunity",
+   "area": "campaigns",
+   "confidence": "medium",
+   "monthly_usd": null,
+   "statement": "The Widget's ads sold $30,000, and $18,000 of that was the Gadget: 60% of what its clicks sell is the other product, on 1,000 orders.",
+   "evidence": [
+    {
+     "fields": [
+      "asin",
+      "ad_sales",
+      "attributed_sales_7d_same_sku",
+      "attributed_conversions_7d",
+      "cost"
+     ],
+     "script": "analysis/halo.py",
+     "artifact": "ppc-data.json"
+    }
+   ],
+   "sample": {
+    "days": 60,
+    "clicks": 12000,
+    "orders": 1000,
+    "earlier_period": true
+   }
+  }
+ ],
+ "moves": [
+  {
+   "id": "M1",
+   "action": "budget",
+   "entity": {
+    "type": "campaign",
+    "name": "SP - Line 1",
+    "campaign_id": "1001"
+   },
+   "today": 150,
+   "change_to": 210,
+   "why": "out of budget by 14:00",
+   "expected_monthly": {
+    "spend": 1800,
+    "sales": 6400
+   },
+   "week": 1,
+   "set": {
+    "field": "daily_budget",
+    "from": 150,
+    "to": 210
+   },
+   "check": {
+    "day": 10,
+    "expect": "serving 20h+, ACoS under 31%",
+    "metric": "acos",
+    "op": "<=",
+    "value": 31
+   },
+   "stop_rule": "ACoS over 34% after 60 extra clicks: back to $150",
+   "stop": {
+    "metric": "acos",
+    "op": ">",
+    "value": 34,
+    "min_clicks": 60,
+    "then": "undo"
+   },
+   "claims": [
+    "C3"
+   ],
+   "tier": 10000
+  }
+ ],
+ "tiers": [
+  {
+   "monthly_usd": 10000,
+   "fits_usd": 1800,
+   "sales_low": 5000,
+   "sales_mid": 6400,
+   "sales_high": 7800,
+   "acos": 26.9,
+   "tacos": 9.1,
+   "basis": "acos",
+   "forecast_claim": "C5",
+   "moves": [
+    "M1"
+   ],
+   "binding": "only one capped winner; search volume caps the rest"
+  },
+  {
+   "monthly_usd": 25000,
+   "fits_usd": 1800,
+   "sales_low": 5000,
+   "sales_mid": 6400,
+   "sales_high": 7800,
+   "acos": 26.9,
+   "tacos": 9.1,
+   "basis": "acos",
+   "forecast_claim": "C5",
+   "moves": [
+    "M1"
+   ],
+   "binding": "only one capped winner; search volume caps the rest"
+  },
+  {
+   "monthly_usd": 50000,
+   "fits_usd": 1800,
+   "sales_low": 5000,
+   "sales_mid": 6400,
+   "sales_high": 7800,
+   "acos": 26.9,
+   "tacos": 9.1,
+   "basis": "acos",
+   "forecast_claim": "C5",
+   "moves": [
+    "M1"
+   ],
+   "binding": "only one capped winner; search volume caps the rest"
+  },
+  {
+   "monthly_usd": 100000,
+   "fits_usd": 1800,
+   "sales_low": 5000,
+   "sales_mid": 6400,
+   "sales_high": 7800,
+   "acos": 26.9,
+   "tacos": 9.1,
+   "basis": "acos",
+   "forecast_claim": "C5",
+   "moves": [
+    "M1"
+   ],
+   "binding": "only one capped winner; search volume caps the rest"
+  }
+ ],
+ "leave_alone": [
+  {
+   "what": "Exact generic.",
+   "checked": "14% on 3,100 clicks",
+   "claims": [
+    "C4"
+   ]
+  }
+ ],
+ "owner_inputs": [
+  {
+   "question": "What are you optimising for this year?",
+   "answer": "Growth in new customers; a higher ACoS to win them is fine."
+  },
+  {
+   "question": "What is the one thing about the account that worries you most?",
+   "answer": "Whether the money on our main campaigns is being wasted."
+  }
+ ],
+ "playbook": {
+  "strategy": {
+   "primary": "s.efficiency",
+   "also": [
+    "s.profitability"
+   ],
+   "why": "The account's work in the window is pausing keywords that spend without selling and paying a premium for top-of-search; nothing in it reaches for new customers.",
+   "goal_owner": 0,
+   "fit": "conflicts",
+   "fit_why": "You want new customers, and the account is built to cut waste: it harvests no new terms and lets its two best campaigns run out of budget by 14:00."
+  },
+  "tactics": [
+   {
+    "id": "t.cut_bleeders",
+    "verdict": "working",
+    "why": "Where keywords that spend without selling have been paused, wasted clicks are 0.7% of spend; where none has been, 4.1%",
+    "claims": [
+     "C6"
+    ]
+   },
+   {
+    "id": "t.harvest",
+    "verdict": "missed",
+    "why": "4 search terms sell at 12% ACoS through broad match and none has its own exact keyword",
+    "claims": [
+     "C7"
+    ]
+   },
+   {
+    "id": "t.budget_shift",
+    "verdict": "missed",
+    "why": "2 campaigns at 16% ACoS run out of budget by 14:00 while one at 41% serves all day",
+    "claims": [
+     "C8"
+    ]
+   },
+   {
+    "id": "t.placement",
+    "verdict": "misapplied",
+    "why": "Every campaign pays 50% more for top-of-search, which converts no better than the rest",
+    "claims": [
+     "C9"
+    ]
+   },
+   {
+    "id": "t.bid_to_target",
+    "verdict": "not_applicable",
+    "why": "No keyword with enough clicks runs above 1.5 times the account's ACoS"
+   },
+   {
+    "id": "t.profit_targets",
+    "verdict": "not_applicable",
+    "why": "The two products run within 2 points of ACoS of each other"
+   },
+   {
+    "id": "t.expand_keywords",
+    "verdict": "not_applicable",
+    "why": "Impressions grew 9% through the window; nothing has flattened"
+   },
+   {
+    "id": "t.daypart",
+    "verdict": "not_applicable",
+    "why": "Conversion by hour stays within 2 points all day, and no bid changes by hour"
+   },
+   {
+    "id": "t.hero_focus",
+    "verdict": "not_applicable",
+    "why": "Two products, 69% and 31% of sales, with ad spend split the same way"
+   },
+   {
+    "id": "t.brand_defense",
+    "verdict": "not_applicable",
+    "why": "No spend on the brand's name and no competitor in its top three clicked results"
+   },
+   {
+    "id": "t.branded_cap",
+    "verdict": "not_applicable",
+    "why": "No ad spend went to searches for the brand's own name"
+   },
+   {
+    "id": "t.conquest_products",
+    "verdict": "not_applicable",
+    "why": "No product target is on a product the account does not sell"
+   },
+   {
+    "id": "t.conquest_terms",
+    "verdict": "not_applicable",
+    "why": "The brand already takes 31% of purchases on its ten largest category terms"
+   },
+   {
+    "id": "t.launch_ramp",
+    "verdict": "not_applicable",
+    "why": "Both products have more than 900 ratings; nothing is new"
+   },
+   {
+    "id": "t.rank_push",
+    "verdict": "not_applicable",
+    "why": "No term is held at high top-of-search share at a loss"
+   },
+   {
+    "id": "t.stock_guard",
+    "verdict": "not_applicable",
+    "why": "Both products hold more than 14 days of stock at the window's rate of sale"
+   },
+   {
+    "id": "t.buybox_guard",
+    "verdict": "not_applicable",
+    "why": "Both products held the Buy Box 99% of the time"
+   },
+   {
+    "id": "t.fix_listing",
+    "verdict": "not_applicable",
+    "why": "Both listings convert 5% to 7.5% of sessions and are rated 4.4 or better"
+   },
+   {
+    "id": "t.peak_ramp",
+    "verdict": "not_applicable",
+    "why": "No retail event fell inside September or October"
+   },
+   {
+    "id": "t.remarket",
+    "verdict": "not_applicable",
+    "why": "No Sponsored Display or DSP spend; 93% of product page views already come from search"
+   },
+   {
+    "id": "t.upper_funnel",
+    "verdict": "not_applicable",
+    "why": "Top-of-search share is 30% to 70%, so search demand is not yet capped"
+   },
+   {
+    "id": "t.new_to_brand",
+    "verdict": "not_applicable",
+    "why": "58% of orders are already new to the brand"
+   },
+   {
+    "id": "t.repeat",
+    "verdict": "not_applicable",
+    "why": "41% of buyers reorder without any advertising aimed at them"
+   },
+   {
+    "id": "t.tacos_guard",
+    "verdict": "not_applicable",
+    "why": "Ad sales and total sales both moved less than 1% between the two halves of the window"
+   },
+   {
+    "id": "t.restructure",
+    "verdict": "not_applicable",
+    "why": "Every ad group holds one match type"
+   },
+   {
+    "id": "t.anomaly_response",
+    "verdict": "not_applicable",
+    "why": "No day moved more than 12% from the day before"
+   },
+   {
+    "id": "t.unnegate",
+    "verdict": "not_applicable",
+    "why": "None of the 37 negated terms bought a click or an order in another campaign during the window"
+   },
+   {
+    "id": "t.auto_catchall",
+    "verdict": "not_applicable",
+    "why": "Every search term that sold came through a keyword or target the account already holds"
+   }
+  ]
+ },
+ "profile": {
+  "purchase_cycle": {
+   "value": "replenishment",
+   "claims": [
+    "C3"
+   ]
+  },
+  "consideration": {
+   "value": "impulse",
+   "claims": [
+    "C2"
+   ]
+  },
+  "catalogue": {
+   "value": "focused",
+   "claims": [
+    "C1"
+   ]
+  },
+  "fulfilment": {
+   "value": "fba",
+   "claims": [
+    "C1"
+   ]
+  },
+  "lifecycle": {
+   "value": [
+    "growth"
+   ],
+   "claims": [
+    "C1"
+   ]
+  },
+  "seasonality": {
+   "value": "none",
+   "claims": [
+    "C5"
+   ]
+  }
+ },
+ "directives": [
+  {
+   "owner": 0,
+   "kind": "goal",
+   "goal": "growth",
+   "says": "Every move is ranked by the new customers it can win."
+  }
+ ],
+ "deck": {
+  "title": "Acme",
+  "headline": "Your ads pay. They could find more buyers.",
+  "accent": "more buyers",
+  "lede": "You spend $61k a month at 27% ACoS. Two of your best campaigns stop by 2 pm.",
+  "told": [
+   {
+    "owner": 0,
+    "says": "Growth in new customers; a higher ACoS to win them is fine.",
+    "we": "We ranked every change by the new buyers it can win."
+   },
+   {
+    "owner": 1,
+    "says": "Is the money on our main campaigns wasted?",
+    "we": "We checked every search term. Waste is small."
+   }
+  ],
+  "read": [
+   "S7",
+   "S8"
+  ],
+  "slides": [
+   {
+    "id": "S1",
+    "slot": "customer_economics",
+    "angle": "repeat",
+    "tier": "context",
+    "title": "Buyers come back, so a first sale can cost more",
+    "sub": "What one order brings in, and how often buyers return. Last 60 days.",
+    "exhibit": {
+     "kind": "kpis",
+     "title": "One buyer",
+     "items": [
+      {
+       "label": "Sales per order",
+       "now": "$20"
+      },
+      {
+       "label": "Buyers who reorder",
+       "now": "41%"
+      }
+     ]
+    },
+    "takeaways": [
+     "Four in ten buyers order again.",
+     "So a new buyer is worth more than one sale."
+    ],
+    "claims": [
+     "C2",
+     "C3"
+    ],
+    "source": "Amazon sales and repeat purchase report, Sep 1 to Oct 30"
+   },
+   {
+    "id": "S2",
+    "slot": "paid_vs_organic",
+    "tier": "context",
+    "title": "Ads cost 9 cents of each sales dollar",
+    "sub": "Ad spend against all sales. Last 60 days.",
+    "exhibit": {
+     "kind": "kpis",
+     "title": "Ads and sales",
+     "items": [
+      {
+       "label": "Ad spend a month",
+       "now": "$61k"
+      },
+      {
+       "label": "ACoS",
+       "now": "27%"
+      },
+      {
+       "label": "TACoS",
+       "now": "9%"
+      }
+     ]
+    },
+    "takeaways": [
+     "Most sales come without an ad.",
+     "There is room to spend more."
+    ],
+    "claims": [
+     "C1"
+    ],
+    "source": "Amazon Ads and sales reports, Sep 1 to Oct 30"
+   },
+   {
+    "id": "S3",
+    "slot": "targeting",
+    "tier": "diagnostic",
+    "title": "Exact keywords sell best",
+    "sub": "Share of clicks that become orders, by match type. Last 60 days.",
+    "exhibit": {
+     "kind": "table",
+     "title": "Conversion by match",
+     "columns": [
+      "Match",
+      "Clicks",
+      "Converts"
+     ],
+     "rows": [
+      [
+       "Exact generic",
+       "3,100",
+       "14%"
+      ]
+     ]
+    },
+    "takeaways": [
+     "Exact keywords turn 14% of clicks into orders.",
+     "Leave them as they are."
+    ],
+    "claims": [
+     "C4"
+    ],
+    "source": "Amazon Ads keyword report, Sep 1 to Oct 30"
+   },
+   {
+    "id": "S5",
+    "slot": "spend_buckets",
+    "tier": "diagnostic",
+    "title": "Almost all of your spend finds buyers",
+    "sub": "Spend on search terms with and without an order. Last 60 days.",
+    "exhibit": {
+     "kind": "split",
+     "title": "Where spend went",
+     "rows": [
+      {
+       "label": "Terms that sell",
+       "value": 99.3,
+       "shown": "99.3%",
+       "tone": "good"
+      },
+      {
+       "label": "Terms that never sell",
+       "value": 0.7,
+       "shown": "0.7%",
+       "tone": "bad"
+      }
+     ],
+     "unit": "%"
+    },
+    "takeaways": [
+     "Only 0.7% of spend buys clicks that never sell.",
+     "Pruning keywords works here."
+    ],
+    "claims": [
+     "C6"
+    ],
+    "source": "Amazon Ads search term report, Sep 1 to Oct 30"
+   },
+   {
+    "id": "S6",
+    "slot": "cleanup",
+    "tier": "hygiene",
+    "title": "One small fix to make this week",
+    "sub": "The obvious change, and what it is worth.",
+    "exhibit": {
+     "kind": "table",
+     "title": "Quick fix",
+     "columns": [
+      "Fix",
+      "A month"
+     ],
+     "rows": [
+      [
+       "Give 4 broad terms exact keywords",
+       "$400"
+      ]
+     ]
+    },
+    "takeaways": [
+     "Four terms sell at 12% ACoS on broad match.",
+     "Their own keywords keep them."
+    ],
+    "claims": [
+     "C7"
+    ],
+    "source": "Amazon Ads search term report, Sep 1 to Oct 30"
+   },
+   {
+    "id": "S11",
+    "slot": "hero_products",
+    "tier": "insight",
+    "title": "Your Widget ad mostly sells the Gadget",
+    "sub": "What Widget ads sold, by the product bought. Last 60 days.",
+    "exhibit": {
+     "kind": "split",
+     "title": "What a Widget ad sells",
+     "unit": "%",
+     "rows": [
+      {
+       "label": "The Gadget",
+       "value": 60,
+       "shown": "60%",
+       "tone": "good"
+      },
+      {
+       "label": "The Widget itself",
+       "value": 40,
+       "shown": "40%",
+       "tone": "base"
+      }
+     ]
+    },
+    "takeaways": [
+     "Shoppers click the Widget and buy the Gadget.",
+     "Judge the Widget ad on both, or it looks weak."
+    ],
+    "claims": [
+     "C30"
+    ],
+    "source": "Amazon Ads advertised product report, Sep 1 to Oct 30"
+   },
+   {
+    "id": "S7",
+    "slot": "finding",
+    "tier": "insight",
+    "title": "Your best campaigns stop at 2 pm",
+    "sub": "ACoS of the campaigns that run out of budget and the one that does not.",
+    "exhibit": {
+     "kind": "bars",
+     "title": "ACoS by campaign",
+     "rows": [
+      {
+       "label": "Out of budget",
+       "note": "2 campaigns",
+       "value": 16,
+       "shown": "16%",
+       "tone": "good"
+      },
+      {
+       "label": "Runs all day",
+       "note": "1 campaign",
+       "value": 41,
+       "shown": "41%",
+       "tone": "bad"
+      }
+     ],
+     "unit": "%"
+    },
+    "takeaways": [
+     "Two cheap campaigns go dark each afternoon.",
+     "They miss about $900 of sales a month."
+    ],
+    "claims": [
+     "C8"
+    ],
+    "source": "Amazon Ads campaign report by hour, Sep 1 to Oct 30"
+   },
+   {
+    "id": "S8",
+    "slot": "finding",
+    "tier": "insight",
+    "title": "A new buyer can cost more than you pay now",
+    "sub": "ACoS on new buyers today, and what a buyer who returns pays back.",
+    "exhibit": {
+     "kind": "scale",
+     "title": "New buyers",
+     "rows": [
+      {
+       "label": "Today",
+       "value": 31,
+       "shown": "31%",
+       "tone": "base"
+      }
+     ],
+     "line": {
+      "label": "Pays back",
+      "value": 90
+     }
+    },
+    "takeaways": [
+     "You spend 31% to win a buyer.",
+     "Buyers who return pay back up to 90%."
+    ],
+    "claims": [
+     "C3"
+    ],
+    "source": "Amazon repeat purchase report, Sep 1 to Oct 30"
+   },
+   {
+    "id": "S9",
+    "slot": "finding",
+    "tier": "insight",
+    "title": "You pay extra for top of search and get nothing",
+    "sub": "ACoS at top of search and in other spots. Last 60 days.",
+    "exhibit": {
+     "kind": "bars",
+     "title": "ACoS by spot",
+     "rows": [
+      {
+       "label": "Top of search",
+       "value": 22,
+       "shown": "22%",
+       "tone": "bad"
+      },
+      {
+       "label": "Other spots",
+       "value": 22,
+       "shown": "22%",
+       "tone": "base"
+      }
+     ],
+     "unit": "%"
+    },
+    "takeaways": [
+     "The 50% bid boost buys no better sales.",
+     "Drop it and keep the money."
+    ],
+    "claims": [
+     "C9"
+    ],
+    "source": "Amazon Ads placement report, Sep 1 to Oct 30"
+   },
+   {
+    "id": "S10",
+    "slot": "growth_plan",
+    "tier": "context",
+    "title": "About $1,800 more a month fits",
+    "sub": "What more money buys, tested on your own history.",
+    "exhibit": {
+     "kind": "kpis",
+     "title": "More a month",
+     "items": [
+      {
+       "label": "ACoS",
+       "now": "24%"
+      },
+      {
+       "label": "New buyer pays",
+       "now": "90%"
+      }
+     ]
+    },
+    "takeaways": [
+     "Extra money goes to new buyers first.",
+     "Buyers come back to reorder."
+    ],
+    "claims": [
+     "C3",
+     "C5"
+    ],
+    "source": "Amazon Ads campaign report, 120 days"
+   }
+  ],
+  "plan": [
+   {
+    "when": "Week 1",
+    "title": "Fund the winners",
+    "text": "Raise the budget on the line that runs out.",
+    "items": [
+     "$150 to $210 a day"
+    ]
+   },
+   {
+    "when": "Week 2",
+    "title": "Harvest",
+    "text": "Give the four broad terms their own exact keywords."
+   },
+   {
+    "when": "Week 4",
+    "title": "Read, then grow",
+    "text": "Keep what the check-in says works."
+   }
+  ],
+  "asks": [
+   {
+    "question": "What ACoS do you want to run at?",
+    "why": "It sets the range we judge every campaign by."
+   }
+  ],
+  "gaps": [
+   {
+    "slot": "revenue_trend",
+    "handled": "left_out",
+    "note": "Only 60 days of sales were pulled; the story starts from what a buyer is worth."
+   },
+   {
+    "slot": "category_mix",
+    "handled": "folded",
+    "note": "One category; its numbers sit on the buyer slide."
+   },
+   {
+    "slot": "top_products",
+    "handled": "left_out",
+    "note": "Three products sell almost all; nothing to rank."
+   },
+   {
+    "slot": "ad_types",
+    "handled": "left_out",
+    "note": "Sponsored Products only; nothing to split."
+   },
+   {
+    "slot": "search_segments",
+    "handled": "folded",
+    "note": "Folded into where spend went."
+   },
+   {
+    "slot": "search_share",
+    "handled": "recommended",
+    "note": "No search query data connected; the ask covers it."
+   },
+   {
+    "slot": "share_opportunity",
+    "handled": "recommended",
+    "note": "No search query data connected; the same ask covers it."
+   }
+  ],
+  "upside": {
+   "title": "What acting on this is worth",
+   "items": [
+    {
+     "kind": "growth",
+     "label": "More sales a month",
+     "value": "$1,300",
+     "text": "From two budgets that run out and four terms with no keyword.",
+     "claims": [
+      "C7",
+      "C8"
+     ],
+     "monthly_usd": 1300
+    }
+   ],
+   "note": "Each figure is a claim in the full report, with its proof."
+  },
+  "rounds": [
+   {
+    "lens": "numbers",
+    "by": "Wren",
+    "found": 2,
+    "fixed": "Two rounded figures now match their claims."
+   },
+   {
+    "lens": "reader",
+    "by": "Nadia",
+    "found": 1,
+    "fixed": "One title rewritten so it reads without the slide before it."
+   }
+  ]
+ }
+}

@@ -195,7 +195,10 @@ def test_the_obvious_goes_on_one_cleanup_slide_and_never_leads():
 
 def test_a_deck_of_only_the_obvious_is_refused():
     report = _good()
-    report["deck"]["slides"] = [s for s in report["deck"]["slides"] if s["id"] != "S9"]
+    report["deck"]["slides"] = [s for s in report["deck"]["slides"]
+                                if s["id"] not in ("S9", "S11")]
+    report["deck"]["gaps"].append({"slot": "hero_products", "handled": "left_out",
+                                   "note": "One product; nothing sells a sibling."})
     _refused(report, "holds 2 insight slides; it needs at least 3")
 
 
@@ -364,3 +367,171 @@ def test_a_crew_word_that_is_also_a_product_word_may_name_the_product(text):
     assert isinstance(publish(report), Accept), publish(report)
     _slide(report, "S5")["takeaways"][1] = "We read it at the campaign grain."
     _refused(report, '"grain": the crew\'s word')
+
+
+# ── what it is worth, and only what was proven ──────────────────────────────────
+
+
+def _waste(report, **sample):
+    """The report with one thing called waste on the upside slide."""
+    claim = next(c for c in report["claims"] if c["id"] == "C9")
+    claim["monthly_usd"] = 500
+    if sample:
+        claim["sample"] = sample
+    report["deck"]["upside"]["items"].append({
+        "kind": "waste", "label": "Spend that buys nothing", "value": "$500",
+        "text": "A premium on every campaign that sells no better.", "claims": ["C9"],
+        "monthly_usd": 500})
+    return report
+
+
+def test_the_deck_says_what_acting_on_it_is_worth():
+    report = _good()
+    del report["deck"]["upside"]
+    _refused(report, "deck.upside is required", "waste: spend to stop")
+
+
+def test_the_upside_is_never_more_than_was_proven():
+    report = _good()
+    item = report["deck"]["upside"]["items"][0]
+    item.update(value="$13k", monthly_usd=13_000)
+    _refused(report, "promises $13,000 a month, and its claims carry $1,300")
+    item.update(value="$4,000", monthly_usd=1300)  # the figure and its dollars part ways
+    _refused(report, "one number")
+    item.update(value="$1,300", claims=["C1"])  # a context claim proves no growth
+    _refused(report, "rests on claims of kind opportunity or forecast")
+    item.update(claims=["C7", "C8"], value="a lot")
+    _refused(report, "value is a figure")
+    report = _good()
+    report["deck"]["upside"]["items"] = [{
+        "kind": "share", "label": "Share of two searches", "value": "+2 pts",
+        "text": "Where the brand sells well and is rarely shown.", "claims": ["C8"]}]
+    _refused(report, "needs a waste or a growth item")
+
+
+def test_nothing_is_called_waste_on_a_short_run_or_a_few_clicks():
+    """The owner's rule: bad for a long time, on enough volume, or leave it."""
+    _refused(_waste(_good()), "claim C9: deck.upside.items[1] counts it as waste",
+             "Spend that is new or thin is not waste")
+    for sample in ({"days": 12, "clicks": 900, "orders": 0, "earlier_period": True},
+                   {"days": 60, "clicks": 40, "orders": 0, "earlier_period": True},
+                   {"days": 60, "clicks": 900, "orders": 0, "earlier_period": False}):
+        _refused(_waste(_good(), **sample), "claim C9", "is not waste")
+    proven = _waste(_good(), days=120, clicks=4500, orders=150, earlier_period=True)
+    assert isinstance(publish(proven), Accept), publish(proven)
+    # A pause or a negative is a cut: the claim under it owes the same proof.
+    report = _good()
+    report["moves"][0].update(action="pause", claims=["C9"])
+    assert "move M1 cuts on it" in _refused(report, "claim C9")
+
+
+# ── one fact, one number, everywhere ────────────────────────────────────────────
+
+
+def test_the_same_label_never_shows_two_numbers():
+    """Abani: the brand's ACoS was 15.5% on one slide and 11% on another."""
+    report = _good()
+    _slide(report, "S10")["exhibit"]["items"][0].update(label="ACoS", now="24%")
+    _refused(report, 'deck shows "ACoS" as 27% on slide S2 and 24% on slide S10',
+             "one fact, one number, everywhere")
+    _slide(report, "S10")["exhibit"]["items"][0]["label"] = "ACoS after the move"
+    assert isinstance(publish(report), Accept), publish(report)
+
+
+def test_a_figure_headlines_one_slide_and_comes_from_its_claims():
+    """Abani: two slides in a row made the 50.8% point; one title's number was
+    in no claim."""
+    report = _good()
+    _slide(report, "S7")["title"] = "Your best campaigns run at 16% and stop"
+    _slide(report, "S8")["title"] = "A buyer at 16% is cheap"
+    _refused(report, "deck slides S7 and S8 both headline 16%")
+    report = _good()
+    _slide(report, "S7")["title"] = "Your best campaigns miss $4,000 a month"
+    _refused(report, "deck slide S7 says $4,000 in its title, and none of its claims (C8)")
+
+
+def test_a_number_box_holds_numbers_and_a_chart_one_measure():
+    """Abani: "was of all sales", a green pill reading "one", and a chart with
+    a share and an ACoS on one axis."""
+    report = _good()
+    item = _slide(report, "S2")["exhibit"]["items"][0]
+    item["was"] = "of all sales"
+    _refused(report, "was is the earlier value of the same measure", "goes in note")
+    item.update(was="$58k", change="small", better=True)
+    _refused(report, "change is how far it moved")
+    item.update(change=None)
+    _refused(report, "better colours the change")
+    item.update(change="+5%", note="of all sales")
+    assert isinstance(publish(report), Accept), publish(report)
+    del _slide(report, "S7")["exhibit"]["unit"]
+    _refused(report, "S7.exhibit.unit says what the values are",
+             "two measures are two charts")
+
+
+def test_a_list_poured_into_columns_is_not_a_table():
+    """Abani: 44 ASINs in six columns all headed "ASIN"."""
+    report = _good()
+    _slide(report, "S6")["exhibit"].update(columns=["ASIN", "ASIN"],
+                                           rows=[["B0AAAAAAA1", "B0AAAAAAA2"]])
+    _refused(report, "columns are each a different heading", "the full list is in the workbook")
+    report = _good()
+    _slide(report, "S6")["exhibit"]["rows"] = [[f"Fix {i}", "$400"] for i in range(7)]
+    _refused(report, "rows holds 1-6 rows")
+
+
+# ── read in five minutes ────────────────────────────────────────────────────────
+
+
+def test_a_slide_is_read_in_ten_seconds():
+    report = _good()
+    _slide(report, "S7")["takeaways"] = ["One.", "Two.", "Three.", "Four."]
+    _refused(report, "takeaways holds 1-3 lines")
+    report = _good()
+    _slide(report, "S7")["title"] = "Your best campaigns stop at 2 pm on most days of the week"
+    _refused(report, "title is the slide's claim in 10 words or fewer")
+    report = _good()
+    _slide(report, "S7")["takeaways"][0] = "Two cheap campaigns go dark. " * 5
+    _refused(report, "takeaways[0] is ≤110 chars")
+
+
+def test_price_against_rivals_is_a_mention_never_the_point():
+    """Easy to chart, and it cannot say why a shopper chose."""
+    report = _good()
+    price = copy.deepcopy(_slide(report, "S9"))
+    price.update(id="S12", slot="price_position", title="Rivals sell for less",
+                 exhibit={"kind": "bars", "title": "Price of the product bought", "unit": "$",
+                          "rows": [{"label": "This brand", "value": 30},
+                                   {"label": "Rivals", "value": 22}]})
+    report["deck"]["slides"].append(price)
+    report["deck"]["read"] = ["S7", "S12"]
+    _refused(report, "S12 is the price_position slide: its tier is context",
+             "price against rivals never leads the audit")
+    price["tier"] = "context"
+    report["deck"]["read"] = ["S7", "S8"]
+    assert isinstance(publish(report), Accept), publish(report)
+
+
+def test_the_hero_and_share_slides_are_there_or_the_story_says_why():
+    report = _good()
+    report["deck"]["slides"] = [s for s in report["deck"]["slides"] if s["id"] != "S11"]
+    _refused(report, "deck has no hero_products slide")
+    report["deck"]["gaps"] = [g for g in report["deck"]["gaps"]
+                              if g["slot"] != "share_opportunity"]
+    _refused(report, "deck has no share_opportunity slide")
+
+
+# ── build, review, improve, review ──────────────────────────────────────────────
+
+
+def test_a_deck_is_checked_twice_before_it_is_published_and_not_forever():
+    report = _good()
+    del report["deck"]["rounds"]
+    _refused(report, "deck.rounds records the 2-3 passes")
+    report["deck"]["rounds"] = [GOOD["deck"]["rounds"][0]] * 2
+    _refused(report, "deck.rounds has no reader pass")
+    report["deck"]["rounds"] = GOOD["deck"]["rounds"] * 2
+    _refused(report, "deck.rounds records the 2-3 passes")
+    # The crew's record is not the owner's page: its words are not held to his.
+    report["deck"]["rounds"] = copy.deepcopy(GOOD["deck"]["rounds"])
+    report["deck"]["rounds"][0]["fixed"] = "C3 and M1 now agree at the campaign grain."
+    assert isinstance(publish(report), Accept), publish(report)

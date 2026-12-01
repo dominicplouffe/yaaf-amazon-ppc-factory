@@ -591,6 +591,13 @@ def _check_claim(c: dict, offered: set[str], receipts, artifacts: set[str],
                    f"(no {missing}); it goes in not_covered, not in a claim")
     if c.get("monthly_usd") is not None and not _number(c.get("monthly_usd")):
         out.append(f"{where}.monthly_usd is a number of dollars a month, or null")
+    if c.get("sample") is not None and not (
+            isinstance(c["sample"], dict)
+            and all(_number(c["sample"].get(k)) and c["sample"][k] >= 0
+                    for k in ("days", "clicks"))
+            and c["sample"].get("earlier_period") in (True, False, None)):
+        out.append(f"{where}.sample is {{days, clicks, orders, earlier_period: true|false}}: "
+                   "how long and on how much traffic the claim was observed")
     owner_count = len(report.get("owner_inputs") or [])
     ev = c.get("evidence")
     if not isinstance(ev, list) or not ev:
@@ -1279,7 +1286,7 @@ def owner_texts(report: dict) -> list[tuple[str, str]]:
 
     deck = report.get("deck")
     if isinstance(deck, dict):
-        walk({k: v for k, v in deck.items() if k != "gaps"}, "deck")
+        walk({k: v for k, v in deck.items() if k not in ("gaps", "rounds")}, "deck")
     if isinstance(report.get("story"), dict):
         walk(report["story"], "story")
     a = report.get("answer") if isinstance(report.get("answer"), dict) else {}
@@ -1307,12 +1314,34 @@ SLOTS = {
     "search_segments": ("media", True),
     "search_share": ("media", True),
     "placements_audiences": ("media", False),
+    "top_of_search": ("media", False),
+    "price_position": ("media", False),
     "catalogue_coverage": ("media", False),
     "spend_buckets": ("opportunities", True),
     "cleanup": ("opportunities", True),
+    "hero_products": ("opportunities", True),
+    "share_opportunity": ("opportunities", True),
     "finding": ("opportunities", True),
     "growth_plan": ("opportunities", True),
 }
+#: Slides the deck holds once at most.
+ONE_SLIDE = ("cleanup", "top_of_search", "price_position", "hero_products",
+             "share_opportunity")
+MAX_SLIDES = 22
+#: What the audit is worth to the owner, on one slide: money that has been
+#: wasted long enough to stop, money that would sell more, share to win.
+UPSIDE_KINDS = {"waste": ("fix",), "growth": ("opportunity", "forecast"),
+                "share": ("opportunity", "forecast")}
+#: Waste is long and loud, or it is not waste: the days it has been bad, the
+#: clicks it was bad on, and the same reading in the period before.
+WASTE_MIN_DAYS = 30
+WASTE_MIN_CLICKS = 100
+#: The passes a deck goes through before it is published, and how many.
+ROUND_LENSES = ("numbers", "reader")
+MAX_ROUNDS = 3
+#: A figure on a slide and the same figure in its claim agree within this.
+FIGURE_TOLERANCE = 0.06
+UNITS = ("%", "$", "x", "")
 CHAPTERS = ("business", "media", "opportunities")
 CHAPTER_TITLES = {"business": "Business overview", "media": "Current media coverage",
                   "opportunities": "Opportunities"}
@@ -1330,13 +1359,68 @@ EXHIBIT_KINDS = (*CHART_KINDS, "trend", "table", "kpis")
 MIN_INSIGHTS = 3
 
 
+KPI_VALUE = re.compile(r"^[~≈]?-?[$£€]?\d[\d.,]*\s?(%|k|K|M|B|x|pts?|days?|hrs?)?$")
+KPI_CHANGE = re.compile(r"^(flat|[+\-−][$£€]?\d[\d.,]*\s?(%|k|K|M|x|pts?)?)$")
+FIGURE = re.compile(r"(?<![\w.])([$£€])?(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?\s?(k|K|M|B|%)?(?![\w])")
+
+
+def _figures(text, *, marked: bool = False) -> list[tuple[float, str]]:
+    """The numbers in a line of text, as (value, how it was written). `marked`
+    keeps only money and percents: the figures a slide is making a claim with."""
+    out = []
+    for m in FIGURE.finditer(text if isinstance(text, str) else ""):
+        cur, whole, frac, suffix = m.groups()
+        if marked and not (cur or suffix):
+            continue
+        v = float(whole.replace(",", "") + (frac or ""))
+        v *= {"k": 1e3, "K": 1e3, "M": 1e6, "B": 1e9}.get(suffix or "", 1)
+        out.append((v, m.group(0).strip()))
+    return out
+
+
+def _claim_numbers(c: dict) -> list[float]:
+    """Every number a claim states or proves: what a slide may quote from it."""
+    out: list[float] = []
+
+    def walk(node):
+        if _number(node):
+            out.append(float(node))
+        elif isinstance(node, str):
+            out.extend(v for v, _ in _figures(node))
+        elif isinstance(node, dict):
+            for k, v in node.items():
+                if k not in ("id", "evidence"):
+                    walk(v)
+        elif isinstance(node, list):
+            for v in node:
+                walk(v)
+
+    walk(c)
+    return out
+
+
+def _agrees(value: float, numbers: list[float], percent: bool = False) -> bool:
+    """A figure as a slide rounds it against what the claims hold: "$61k" is
+    $61,000 or $60,812; "9%" may be 0.09 in a proof table."""
+    for n in numbers:
+        for cand in ((n, n * 100) if percent else (n,)):
+            if value == cand or (cand and abs(value - cand) <= FIGURE_TOLERANCE * abs(cand)):
+                return True
+    return False
+
+
 def _check_exhibit(ex, where: str) -> list[str]:
     if not isinstance(ex, dict) or ex.get("kind") not in EXHIBIT_KINDS:
         return [f"{where}.kind is one of {', '.join(EXHIBIT_KINDS)}: every slide shows one "
                 "exhibit"]
     kind = ex["kind"]
     if kind in CHART_KINDS:
-        return _check_chart(ex, where)
+        out = _check_chart(ex, where)
+        if kind != "scale" and ex.get("unit") not in UNITS:
+            out.append(f"{where}.unit says what the values are: %, $, x (times) or \"\" (a "
+                       "count). Every value on one chart is the same measure in the same "
+                       "unit: two measures are two charts, or a table")
+        return out
     out = []
     if not _line(ex.get("title"), 60):
         out.append(f"{where}.title is required (≤60 chars): what the exhibit shows")
@@ -1355,8 +1439,13 @@ def _check_exhibit(ex, where: str) -> list[str]:
         if not (isinstance(cols, list) and 2 <= len(cols) <= 6
                 and all(_line(c, 24) for c in cols)):
             return out + [f"{where}.columns holds 2-6 headings (≤24 chars each)"]
-        if not isinstance(rows, list) or not 1 <= len(rows) <= 8:
-            return out + [f"{where}.rows holds 1-8 rows"]
+        if len({str(c).strip().lower() for c in cols}) != len(cols):
+            out.append(f"{where}.columns are each a different heading: a list poured into "
+                       "columns is not a table. Keep it to the few rows that make the point; "
+                       "the full list is in the workbook")
+        if not isinstance(rows, list) or not 1 <= len(rows) <= 6:
+            return out + [f"{where}.rows holds 1-6 rows: the ones that make the point. The "
+                          "full list is in the workbook"]
         for i, r in enumerate(rows):
             if not (isinstance(r, list) and len(r) == len(cols)):
                 out.append(f"{where}.rows[{i}] has one cell per column ({len(cols)})")
@@ -1372,18 +1461,26 @@ def _check_exhibit(ex, where: str) -> list[str]:
     elif kind == "kpis":
         items = ex.get("items")
         if not isinstance(items, list) or not 2 <= len(items) <= 4:
-            return out + [f"{where}.items holds 2-4 {{label, now, was, change, better}}"]
+            return out + [f"{where}.items holds 2-4 {{label, now, was, change, better, note}}"]
         for i, n in enumerate(items):
             w = f"{where}.items[{i}]"
-            if not isinstance(n, dict) or not _line(n.get("label"), 18) \
+            if not isinstance(n, dict) or not _line(n.get("label"), 26) \
                     or not _line(n.get("now"), 10):
-                out.append(f"{w} needs label (≤18) and now (≤10)")
+                out.append(f"{w} needs label (≤26) and now (≤10)")
                 continue
-            for k, lim in (("was", 24), ("change", 12)):
+            for k, lim in (("was", 12), ("change", 12), ("note", 28)):
                 if n.get(k) is not None and not _line(n[k], lim):
                     out.append(f"{w}.{k} is ≤{lim} chars")
+            if isinstance(n.get("was"), str) and not KPI_VALUE.match(n["was"].strip()):
+                out.append(f"{w}.was is the earlier value of the same measure (\"27.8%\", "
+                           f"\"$7.4M\"), not words: \"{n['was'][:24]}\" goes in note")
+            if isinstance(n.get("change"), str) and not KPI_CHANGE.match(n["change"].strip()):
+                out.append(f"{w}.change is how far it moved (\"+47%\", \"-4 pts\", "
+                           f"\"flat\"), not a label: \"{n['change'][:12]}\" goes in note")
             if n.get("better") not in (True, False, None):
                 out.append(f"{w}.better is true (good news), false or null")
+            elif n.get("better") is not None and not n.get("change"):
+                out.append(f"{w}.better colours the change: with no change, leave it out")
     return out
 
 
@@ -1412,8 +1509,9 @@ def _check_deck(deck, report: dict, claims: dict) -> list[str]:
     accent = deck.get("accent")
     if accent is not None and not (_line(accent, 30) and accent in str(deck.get("headline"))):
         out.append("deck.accent is a word or two of the headline, as it is written there")
-    if not _line(deck.get("lede"), 160):
-        out.append(f"deck.lede is required (≤160 chars): the two sentences under it; {ONE_LINE}")
+    if not _line(deck.get("lede"), 140):
+        out.append(f"deck.lede is required (≤140 chars): the two sentences under it, read "
+                   f"cold by someone who has seen nothing else; {ONE_LINE}")
 
     # What you told us: every directive is shown back to the owner.
     told = deck.get("told")
@@ -1445,8 +1543,8 @@ def _check_deck(deck, report: dict, claims: dict) -> list[str]:
         out.append("deck.slides is required: the chapters' slides, each {id, slot, title, sub, "
                    "exhibit, takeaways, tier, claims, source}")
         slides = []
-    if len(slides) > 24:
-        out.append("deck.slides holds 24 slides at most: cut, do not shrink")
+    if len(slides) > MAX_SLIDES:
+        out.append(f"deck.slides holds {MAX_SLIDES} slides at most: cut, do not shrink")
     by_id: dict[str, dict] = {}
     by_slot: dict[str, list[dict]] = {}
     for i, s in enumerate(slides):
@@ -1465,19 +1563,20 @@ def _check_deck(deck, report: dict, claims: dict) -> list[str]:
             continue
         by_slot.setdefault(slot, []).append(s)
         title = s.get("title")
-        if not _line(title, 70) or len(str(title).split()) > 12:
-            out.append(f"{w}.title is the slide's claim in 12 words or fewer (≤70 chars), not a "
-                       "topic label")
-        if not _line(s.get("sub"), 140):
-            out.append(f"{w}.sub is required (≤140 chars): what the exhibit is, and its period")
+        if not _line(title, 64) or len(str(title).split()) > 10:
+            out.append(f"{w}.title is the slide's claim in 10 words or fewer (≤64 chars), not a "
+                       "topic label: he reads the titles alone and gets the story")
+        if not _line(s.get("sub"), 100):
+            out.append(f"{w}.sub is required (≤100 chars): what the exhibit is, and its period")
         tk = s.get("takeaways")
-        if not (isinstance(tk, list) and 2 <= len(tk) <= 4):
-            out.append(f"{w}.takeaways holds 2-4 lines, each ending in what it means for the "
-                       "business")
+        if not (isinstance(tk, list) and 1 <= len(tk) <= 3):
+            out.append(f"{w}.takeaways holds 1-3 lines, each ending in what it means for the "
+                       "business: a slide is read in ten seconds")
         else:
             for j, t in enumerate(tk):
-                if not _line(t, 150):
-                    out.append(f"{w}.takeaways[{j}] is ≤150 chars; {ONE_LINE}")
+                if not _line(t, 110):
+                    out.append(f"{w}.takeaways[{j}] is ≤110 chars; {ONE_LINE}. One thought a "
+                               "line: the proof and the caveats live in the full report")
                 elif _line(title, 70) and t.strip().rstrip(".") == str(title).strip().rstrip("."):
                     out.append(f"{w}.takeaways[{j}] repeats the title: say what it means")
         if not _line(s.get("source"), 100):
@@ -1502,6 +1601,22 @@ def _check_deck(deck, report: dict, claims: dict) -> list[str]:
                        "and needed this analysis to see), or it belongs on another slide")
     if len(by_slot.get("cleanup", [])) > 1:
         out.append("deck has one cleanup slide: the obvious fixes share it")
+    for slot in ONE_SLIDE[1:]:
+        if len(by_slot.get(slot, [])) > 1:
+            out.append(f"deck has one {slot} slide at most")
+    for s in by_slot.get("price_position", []):
+        # Price against the market is easy to chart and hard to read: nobody
+        # can measure quality from here. It is context, never the audit's point.
+        if s.get("tier") != "context":
+            out.append(f"deck slide {s['id']} is the price_position slide: its tier is "
+                       "context. Price against rivals is worth one mention; it never proves "
+                       "why a shopper chose, so it is not a finding")
+    out += _check_agreement(deck, by_id, claims,
+                            [t for t in report.get("tiers") or [] if isinstance(t, dict)]
+                            if isinstance(report.get("tiers"), list) else [])
+    out += _check_upside(deck.get("upside"), claims)
+    out += _check_waste(deck, by_slot, report, claims)
+    out += _check_rounds(deck.get("rounds"))
 
     # Rule 5: a core slide is there, or the gap is handled and the story changed.
     gaps = deck.get("gaps") if deck.get("gaps") is not None else []
@@ -1588,6 +1703,9 @@ def _check_deck(deck, report: dict, claims: dict) -> list[str]:
         elif s.get("tier") != "insight":
             out.append(f"deck.read names slide {ref}, which is {s.get('tier')}: only insights "
                        "lead, the obvious proves we saw it")
+        elif s.get("slot") == "price_position":
+            out.append(f"deck.read names slide {ref}, the price_position slide: price against "
+                       "rivals never leads the audit")
 
     # The roadmap and the asks keep the legacy shapes.
     plan = deck.get("plan")
@@ -1608,6 +1726,176 @@ def _check_deck(deck, report: dict, claims: dict) -> list[str]:
             or not _line(a.get("why"), 90) for a in asks):
         out.append("deck.asks holds up to 3 {question (≤70), why (≤90)}: decisions only the "
                    "owner can make")
+    return out
+
+
+def _exhibit_values(ex) -> list[tuple[str, str]]:
+    """(label, value as printed) for every labelled value an exhibit shows."""
+    if not isinstance(ex, dict):
+        return []
+    out = []
+    unit = ex.get("unit") if ex.get("unit") in UNITS else "%" if ex.get("kind") == "scale" else ""
+    for r in ex.get("rows") or [] if ex.get("kind") in CHART_KINDS else []:
+        if isinstance(r, dict) and isinstance(r.get("label"), str) and _number(r.get("value")):
+            out.append((r["label"], f"{r['value']:g}{unit}"))
+    for n in ex.get("items") or [] if ex.get("kind") == "kpis" else []:
+        if isinstance(n, dict) and isinstance(n.get("label"), str) \
+                and isinstance(n.get("now"), str):
+            out.append((n["label"], n["now"].strip()))
+    return out
+
+
+def _check_agreement(deck: dict, by_id: dict, claims: dict, tiers=()) -> list[str]:
+    """One fact, one number, everywhere: the same label never shows two values,
+    a figure headlines one slide only, and a figure in a title is in the
+    slide's own claims (or in a scale tier one of them forecasts)."""
+    out: list[str] = []
+    seen: dict[str, tuple[str, str]] = {}
+    titled: dict[str, str] = {}
+    for sid, s in by_id.items():
+        for label, shown in _exhibit_values(s.get("exhibit")):
+            key = re.sub(r"\s+", " ", label.strip().lower())
+            first = seen.setdefault(key, (sid, shown))
+            mine, theirs = _figures(shown), _figures(first[1])
+            if first[0] != sid and mine and theirs and mine[0][0] != theirs[0][0]:
+                out.append(f"deck shows \"{label}\" as {first[1]} on slide {first[0]} and "
+                           f"{shown} on slide {sid}: one fact, one number, everywhere. If they "
+                           "measure different things (another period, another report), name "
+                           "each for what it measures")
+        title = s.get("title") if isinstance(s.get("title"), str) else ""
+        numbers = [n for c in _ids(s.get("claims")) if c in claims
+                   for n in _claim_numbers(claims[c])]
+        numbers += [float(v) for t in tiers if t.get("forecast_claim") in _ids(s.get("claims"))
+                    for v in t.values() if _number(v)]
+        for value, written in _figures(title, marked=True):
+            other = titled.setdefault(written, sid)
+            if other != sid:
+                out.append(f"deck slides {other} and {sid} both headline {written}: one "
+                           "slide makes that point. Merge them, or give the second its own")
+            if numbers and not _agrees(value, numbers, written.endswith("%")):
+                out.append(f"deck slide {sid} says {written} in its title, and none of its "
+                           f"claims ({', '.join(_ids(s.get('claims')))}) holds that number: "
+                           "quote the claim's own figure, or name the claim it comes from")
+    return out
+
+
+def _check_upside(up, claims: dict) -> list[str]:
+    """What the audit is worth, on one slide: every figure a claim's own."""
+    shape = ("deck.upside is required: what acting on this audit is worth, on one slide: "
+             "{title (≤9 words), items: 1-3 of {kind: waste|growth|share, label (≤28), value "
+             "(≤12, the figure as printed), text (≤110), claims, monthly_usd}, note (≤140)}. "
+             "waste: spend to stop, proven long and loud. growth: more spend that sells at "
+             "his target. share: searches he can win")
+    if not isinstance(up, dict) or not isinstance(up.get("items"), list) \
+            or not 1 <= len(up["items"]) <= 3:
+        return [shape]
+    out = []
+    if not _line(up.get("title"), 60) or len(str(up.get("title")).split()) > 9:
+        out.append("deck.upside.title is required: what it is worth, in 9 words or fewer")
+    if up.get("note") is not None and not _line(up["note"], 140):
+        out.append(f"deck.upside.note is ≤140 chars; {ONE_LINE}")
+    kinds = []
+    for i, it in enumerate(up["items"]):
+        w = f"deck.upside.items[{i}]"
+        if not isinstance(it, dict) or it.get("kind") not in UPSIDE_KINDS \
+                or not _line(it.get("label"), 28) or not _line(it.get("value"), 12) \
+                or not _line(it.get("text"), 110):
+            out.append(f"{w} needs kind ({'|'.join(UPSIDE_KINDS)}), label (≤28), value (≤12) "
+                       "and text (≤110)")
+            continue
+        kinds.append(it["kind"])
+        ids = _ids(it.get("claims"))
+        mine = [claims[c] for c in ids if c in claims]
+        for ref in ids:
+            if ref not in claims:
+                out.append(f"{w} names claim {ref!r}, which is not in claims")
+        want = UPSIDE_KINDS[it["kind"]]
+        if not mine or any(c.get("kind") not in want for c in mine):
+            out.append(f"{w} is {it['kind']}: it rests on claims of kind {' or '.join(want)}, "
+                       "and only those. An upside nobody proved is a sales line")
+            continue
+        figures = _figures(it["value"])
+        if not figures:
+            out.append(f"{w}.value is a figure (\"$18k\", \"4 pts\"), with the words in label")
+            continue
+        if it["kind"] == "share":
+            continue
+        usd = it.get("monthly_usd")
+        backed = sum(c["monthly_usd"] for c in mine if _number(c.get("monthly_usd")))
+        if not _number(usd) or usd <= 0:
+            out.append(f"{w}.monthly_usd is the dollars a month behind its value")
+        elif usd > backed * (1 + FIGURE_TOLERANCE):
+            out.append(f"{w} promises ${usd:,.0f} a month, and its claims carry "
+                       f"${backed:,.0f}: the upside is never more than was proven")
+        elif "$" in it["value"] and not _agrees(figures[0][0], [usd]):
+            out.append(f"{w}.value prints {it['value']}, and its monthly_usd is "
+                       f"${usd:,.0f}: one number")
+    if kinds and not {"waste", "growth"} & set(kinds):
+        out.append("deck.upside needs a waste or a growth item: money, a month, that a claim "
+                   "proves. If the audit found neither, say what it did find to the chairman "
+                   "before drafting")
+    return out
+
+
+def _check_waste(deck: dict, by_slot: dict, report: dict, claims: dict) -> list[str]:
+    """Nothing is called waste, or cut, on a short run or a few clicks."""
+    held: dict[str, str] = {}
+    up = deck.get("upside") if isinstance(deck.get("upside"), dict) else {}
+    for i, it in enumerate(up.get("items") if isinstance(up.get("items"), list) else []):
+        if isinstance(it, dict) and it.get("kind") == "waste":
+            for c in _ids(it.get("claims")):
+                held.setdefault(c, f"deck.upside.items[{i}] counts it as waste")
+    for s in by_slot.get("cleanup", []):
+        for c in _ids(s.get("claims")):
+            if (claims.get(c) or {}).get("kind") == "fix":
+                held.setdefault(c, f"the cleanup slide {s['id']} rests on it")
+    for m in report.get("moves") if isinstance(report.get("moves"), list) else []:
+        if isinstance(m, dict) and m.get("action") in ("pause", "negative_add"):
+            for c in _ids(m.get("claims")):
+                if (claims.get(c) or {}).get("kind") == "fix":
+                    held.setdefault(c, f"move {m.get('id')} cuts on it")
+    out = []
+    for cid, why in held.items():
+        c = claims.get(cid)
+        if not isinstance(c, dict):
+            continue
+        sm = c.get("sample")
+        ok = isinstance(sm, dict) and _number(sm.get("days")) and _number(sm.get("clicks")) \
+            and sm["days"] >= WASTE_MIN_DAYS and sm["clicks"] >= WASTE_MIN_CLICKS \
+            and sm.get("earlier_period") is True
+        if not ok:
+            out.append(f"claim {cid}: {why}, so it carries sample: {{days (≥{WASTE_MIN_DAYS}: "
+                       f"how long it has been bad), clicks (≥{WASTE_MIN_CLICKS}), orders, "
+                       "earlier_period: true (bad in the period before the window too)}. "
+                       "Spend that is new or thin is not waste: make it a test, or leave it "
+                       "out (kit: spend.sustained)")
+    return out
+
+
+def _check_rounds(rounds) -> list[str]:
+    """Build, review, improve, review: the passes the deck went through
+    before it was published. The crew's record; no page prints it."""
+    shape = (f"deck.rounds records the 2-{MAX_ROUNDS} passes the deck went through before "
+             "publishing, each by a seat that did not write it: {lens: numbers|reader, by, "
+             "found (how many problems), fixed (≤140: what changed)}. numbers: every figure "
+             "traced to its claim and compared across slides. reader: read cold in five "
+             "minutes, as the owner. Both, then publish")
+    if not isinstance(rounds, list) or not 2 <= len(rounds) <= MAX_ROUNDS:
+        return [shape]
+    out = []
+    for i, r in enumerate(rounds):
+        if not isinstance(r, dict) or r.get("lens") not in ROUND_LENSES \
+                or not _line(r.get("by"), 40) or not isinstance(r.get("found"), int) \
+                or isinstance(r.get("found"), bool) or r["found"] < 0 \
+                or not _line(r.get("fixed"), 140):
+            out.append(f"deck.rounds[{i}] needs lens ({'|'.join(ROUND_LENSES)}), by (the "
+                       "seat), found (a count) and fixed (≤140: what changed, or why nothing "
+                       "had to)")
+    lenses = {r.get("lens") for r in rounds if isinstance(r, dict)}
+    missing = [x for x in ROUND_LENSES if x not in lenses]
+    if missing and not out:
+        out.append(f"deck.rounds has no {' or '.join(missing)} pass: the deck is checked for "
+                   "its numbers and read cold as the owner before it is published")
     return out
 
 
@@ -2191,21 +2479,23 @@ def _playbook_lines(report: dict) -> list[str]:
 
 # ── the review ──────────────────────────────────────────────────────────────────
 
-CRITERIA = ("R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13")
+CRITERIA = ("R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13",
+            "R14", "R15")
 CRITERIA_TITLES = {
     "R1": "Knows the business", "R2": "Right yardstick", "R3": "Traceable",
     "R4": "Statistically sound", "R5": "Incremental", "R6": "Sees the demand",
     "R7": "Sees the constraints", "R8": "Executable", "R9": "Honest",
     "R10": "Tells a story", "R11": "Reads the playbook", "R12": "Follows the owner",
-    "R13": "Tells him something new"}
+    "R13": "Tells him something new", "R14": "Numbers agree",
+    "R15": "Read in five minutes"}
 #: A re-derived number within this of the reported one matches.
 
 
-def check_review(raw: bytes | str) -> dict:
+def check_review(raw: bytes | str, subject: bytes | str | None = None) -> dict:
     """A review's rubric, or every reason it cannot be accepted. Which version it
     reviews, who may write it, and whether its re-derived numbers agree with the
     report's are the platform's to hold (yaaf's review primitive), before this
-    is asked; this holds what is the playbook's: thirteen criteria, each judged and
+    is asked; this holds what is the playbook's: every criterion, each judged and
     explained, a pass with no failed criterion, and a summary."""
     try:
         review = json.loads(raw)
@@ -2230,11 +2520,47 @@ def check_review(raw: bytes | str) -> dict:
                   and crit[r].get("verdict") == "fail"]
         if failed:
             out.append(f"a pass with failed criteria ({', '.join(failed)}) is a return")
+    out += _check_review_slides(review, subject)
     if not _text(review.get("summary"), 2000):
         out.append("summary is required (≤2000 chars): what must change, or why it passes")
     if out:
         raise ReportProblem(out)
     return review
+
+
+def _check_review_slides(review: dict, subject) -> list[str]:
+    """The reviewer walks the deck slide by slide: each one's figures traced
+    to its claims and set beside the same fact on other slides."""
+    try:
+        deck = json.loads(subject).get("deck") if subject is not None else None
+    except (TypeError, ValueError, AttributeError, RecursionError):
+        deck = None
+    ids = [s["id"] for s in deck.get("slides") if isinstance(s, dict)
+           and isinstance(s.get("id"), str)] \
+        if isinstance(deck, dict) and isinstance(deck.get("slides"), list) else []
+    slides = review.get("slides")
+    if slides is None and not ids:
+        return []
+    if not isinstance(slides, list):
+        return ["slides is required: one {id, verdict: ok|fix, note} for each slide of the "
+                "deck you reviewed. The note says which figures you traced to which claim, "
+                "and what does not agree"]
+    out, seen = [], {}
+    for i, s in enumerate(slides):
+        if not isinstance(s, dict) or not _text(s.get("id"), 16) \
+                or s.get("verdict") not in ("ok", "fix") or not _text(s.get("note"), 400):
+            out.append(f"slides[{i}] needs id, verdict (ok or fix) and a note (≤400) saying "
+                       "what was traced")
+            continue
+        seen[s["id"]] = s["verdict"]
+    missing = [i for i in ids if i not in seen]
+    if missing:
+        out.append(f"slides does not cover {', '.join(missing[:12])}: every slide of the deck "
+                   "is checked, one by one")
+    to_fix = [i for i, v in seen.items() if v == "fix"]
+    if review.get("verdict") == "pass" and to_fix:
+        out.append(f"a pass with slides still to fix ({', '.join(to_fix[:12])}) is a return")
+    return out
 
 
 # ── the readable page ───────────────────────────────────────────────────────────
@@ -2409,7 +2735,8 @@ def _contract() -> str:
         '"ppc-data.json" | "owner": <owner_inputs index> | "source": url (context only), '
         '"fields": [Amazon fields used], "script": "analysis/x.py", "note"}], '
         '"test": {"method", "result"} (required at $1,000+/month and for forecasts), '
-        '"falsifier", "rows": [{...}] (the proof table)}],',
+        '"falsifier", "rows": [{...}], "sample" (waste: skill '
+        'ppc-statistics)}],',
         f' "moves": [{{"id": "M1", "action": {actions}, "entity": {{"type", "name", '
         '"campaign_id", "ad_group_id", "keyword_id", "target_id", "keyword_text", '
         '"match_type", "placement"}, "today", "change_to", "why", "expected_monthly": '
@@ -2423,10 +2750,10 @@ def _contract() -> str:
         ' "directives": [{"owner": <owner_inputs index>, "kind": '
         + "|".join(DIRECTIVE_KINDS) + ', "says", + range|topic|terms|area|goal}]: every '
         'answer the owner gave, binding on every page,',
-        ' "deck": the presentation and the one page (skill ppc-story): {"title", "headline", '
-        '"accent", "lede", "told", "read", "slides": [{"id", "slot", "title", "sub", '
-        '"exhibit", "takeaways", "tier", "claims", "source"}], "plan", "asks", "gaps"}. '
-        'Missing data changes the story (gaps); no page prints a gap.',
+        ' "deck" (skill ppc-story): {"title", "headline", "accent", "lede", "told", "read", '
+        '"upside", "slides": [{"id", "slot", "title", "sub", "exhibit", '
+        '"takeaways", "tier", "claims", "source"}], "plan", "asks", "gaps", "rounds"}. '
+        'One fact, one number; no page prints a gap.',
         ' An Amazon change carries set, check.metric/op/value and stop as data: the '
         'fields, metrics and values are in skill ppc-execution-plan.',
         ' "playbook": {"strategy": {"primary": <strategy id>|null, "also": [≤2 strategy '

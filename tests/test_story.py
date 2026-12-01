@@ -151,8 +151,14 @@ def test_the_deck_is_what_the_pages_show():
         for slot in ("Business overview", "Current media coverage", "Opportunities"):
             assert slot in page, (name, slot)
         assert '<div class="card"></div>' not in page, name  # never an empty exhibit
-    # cover, what you told us, our read, what we looked at, nine slides, the plan
-    assert pages[C.STORY_DECK].count('<section class="slide') == 14
+        up = deck["upside"]  # what it is worth, each figure as written
+        assert story._e(up["title"]) in page, name
+        for it in up["items"]:
+            assert f'>{story._e(it["value"])}' in page and story._e(it["label"]) in page, name
+        assert deck["rounds"][0]["fixed"] not in page, name  # the crew's record stays theirs
+    # cover, what you told us, our read, what it is worth, ten slides, the plan
+    assert pages[C.STORY_DECK].count('<section class="slide') == 15
+    assert 'font-family:"Instrument Serif"' in pages[C.STORY_DECK]  # carried, never fetched
     assert "Acme ad audit" in pages[C.STORY_DECK]
 
 

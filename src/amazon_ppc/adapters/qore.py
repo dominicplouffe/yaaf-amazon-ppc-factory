@@ -15,6 +15,7 @@ delivered for this account.
 from __future__ import annotations
 
 import json
+from datetime import date, timedelta
 
 from amazon_ppc.adapters import AdapterError, Call, parse
 
@@ -69,6 +70,14 @@ def _num(row: dict, *names: str) -> float:
 def _opt(row: dict, name: str):
     v = row.get(name)
     return None if v in (None, "") else v
+
+
+def _same_sku(row: dict):
+    """Ad sales of the advertised product itself, when the row says so."""
+    for name in ("ad_sales_same_sku", "attributed_sales_7d_same_sku"):
+        if row.get(name) not in (None, ""):
+            return row[name]
+    return None
 
 
 def _brand(creative) -> str | None:
@@ -159,12 +168,21 @@ def pull(call: Call, *, start: str, end: str, history_start: str,
                             "tos_impression_share": _opt(r, "top_of_search_impression_share")})
         return out
 
-    window = [{"id": "start_date", "op": "gte", "value": start},
-              {"id": "start_date", "op": "lte", "value": end}]
+    def between(lo: str, hi: str) -> list[dict]:
+        return [{"id": "start_date", "op": "gte", "value": lo},
+                {"id": "start_date", "op": "lte", "value": hi}]
+
+    # The period before the window, of the same length: what "for a long time"
+    # is read against.
+    days = (date.fromisoformat(end) - date.fromisoformat(start)).days + 1
+    prior_end = (date.fromisoformat(start) - timedelta(days=1)).isoformat()
+    prior_start = max(history_start,
+                      (date.fromisoformat(start) - timedelta(days=days)).isoformat())
+    window, prior = between(start, end), between(prior_start, prior_end)
     sums = {k: {"fn": "sum", "field": k} for k in (
         "impressions", "clicks", "cost", "attributed_sales_7d", "attributed_conversions_7d")}
 
-    def search_terms():
+    def search_terms(when=window):
         groups = ["query", "campaign_id", "ad_group_id", "keyword_text", "target_name",
                   "match_type", "search_term_type"]
         rows = _dataset(call, {
@@ -173,7 +191,7 @@ def pull(call: Call, *, start: str, end: str, history_start: str,
             "aggregations": {**sums, "sales": {"fn": "sum", "field": "sales"},
                              "conversions_14d": {"fn": "sum", "field": "conversions_14d"}},
             "group_by": groups,
-            "filters": [*window, {"id": "marketplace", "op": "eq", "value": marketplace}]})
+            "filters": [*when, {"id": "marketplace", "op": "eq", "value": marketplace}]})
         # Sponsored Products rows carry 7-day attribution, Sponsored Brands rows
         # their 14-day `sales`; each row has one or the other.
         return [{"query": r.get("query") or "", "campaign_id": str(r["campaign_id"]),
@@ -186,12 +204,12 @@ def pull(call: Call, *, start: str, end: str, history_start: str,
                  "ad_orders": _num(r, "attributed_conversions_7d") + _num(r, "conversions_14d")}
                 for r in rows]
 
-    def placements():
+    def placements(when=window):
         rows = _dataset(call, {
             "from": "api_campaignplacementreportch",
             "select": [{"field": "campaign_id"}, {"field": "placementClassification"}],
             "aggregations": sums, "group_by": ["campaign_id", "placementClassification"],
-            "filters": [*window, {"id": "market_place", "op": "eq", "value": marketplace}]})
+            "filters": [*when, {"id": "market_place", "op": "eq", "value": marketplace}]})
         return [{"campaign_id": str(r["campaign_id"]),
                  "placement": r.get("placementClassification") or "unknown",
                  "impressions": _num(r, "impressions"), "clicks": _num(r, "clicks"),
@@ -204,15 +222,36 @@ def pull(call: Call, *, start: str, end: str, history_start: str,
         return [{"asin": r.get("asin") or str(r.get("product_id")), "sku": _opt(r, "sku"),
                  "title": _opt(r, "product_title"), "total_sales": _opt(r, "total_sales"),
                  "total_units": _opt(r, "total_units"), "ad_sales": _opt(r, "ad_sales"),
+                 "ad_sales_same_sku": _same_sku(r), "ad_orders": _opt(r, "conversion"),
+                 "impressions": _opt(r, "impressions"), "clicks": _opt(r, "clicks"),
+                 "parent_asin": _opt(r, "parent_asin"),
                  "spend": _opt(r, "cost"), "sessions": _opt(r, "sessions"),
                  "buy_box_pct": _opt(r, "buy_box_percentage"),
                  "stock": _opt(r, "product_quantity"), "rating": _opt(r, "rating"),
                  "ratings_total": _opt(r, "ratings_total"), "price": _opt(r, "product_price")}
                 for r in _rows(call, "get_stats", args)]
 
+    def search_market():
+        # Search Query Performance is weekly; the weeks that start in the window.
+        args = {"table_name": "sqpr", "start_date": start, "end_date": end,
+                "market_place": marketplace, "limit": PAGE, "ordering": "-purchases_total",
+                "dimensions": {"total": False, "date_group": "week", "entity": "search_query"}}
+        return [{"query": r.get("search_query") or "",
+                 "market_impressions": _num(r, "impressions_total"),
+                 "brand_impressions": _num(r, "impressions_brand_or_asin"),
+                 "market_clicks": _num(r, "clicks_total"),
+                 "brand_clicks": _num(r, "clicks_brand_or_asin"),
+                 "market_purchases": _num(r, "purchases_total"),
+                 "brand_purchases": _num(r, "purchases_brand_or_asin"),
+                 "ad_spend": _opt(r, "cost_keyword")}
+                for r in _rows(call, "get_stats", args) if r.get("search_query")]
+
     for name, fn in (("account_daily", account_daily), ("campaign_daily", campaign_daily),
                      ("campaigns", campaigns), ("targets", targets),
                      ("search_terms", search_terms), ("placements", placements),
-                     ("products", products)):
+                     ("products", products),
+                     ("search_terms_prior", lambda: search_terms(prior)),
+                     ("placements_prior", lambda: placements(prior)),
+                     ("search_market", search_market)):
         section(name, fn)
     return bundle

@@ -69,10 +69,15 @@ class Account:
         self.products = [
             {"product_id": 1, "asin": "B0AAAAAAA1", "sku": "S1", "product_title": "Widget",
              "total_sales": 90_000, "total_units": 3000, "ad_sales": 30_000, "cost": 6_000,
+             # A door: most of what its ads sell is the other product of the family.
+             "ad_sales_same_sku": 30_000 if healthy else 12_000, "conversion": 1000,
+             "impressions": 400_000, "clicks": 12_000, "parent_asin": "B0AAAAAAA0",
              "sessions": 40_000, "buy_box_percentage": 99.0, "product_quantity": 900,
              "rating": 4.6, "ratings_total": 2100, "product_price": 29.99, **BAIT},
             {"product_id": 2, "asin": "B0AAAAAAA2", "sku": "S2", "product_title": "Gadget",
              "total_sales": 40_000, "total_units": 1000, "ad_sales": 12_000, "cost": 3_000,
+             "ad_sales_same_sku": 11_500, "conversion": 300, "impressions": 300_000,
+             "clicks": 4_000, "parent_asin": "B0AAAAAAA0",
              "sessions": 20_000, "buy_box_percentage": 99.0 if healthy else 68.0,
              "product_quantity": 400, "rating": 4.4, "ratings_total": 900,
              "product_price": 39.99, **BAIT}]
@@ -82,6 +87,18 @@ class Account:
                          "attributed_sales_7d": 1500, "attributed_conversions_7d": 50,
                          "top_of_search_impression_share": c["share"], **BAIT}
                         for i, c in enumerate(self.campaigns)]
+        # The market for each search, and the brand's part of it: one the brand
+        # wins when seen but is rarely seen, one it is seen on and loses.
+        self.market = [
+            {"search_query": "widget", "impressions_total": 900_000,
+             "impressions_brand_or_asin": 45_000 if not healthy else 300_000,
+             "clicks_total": 30_000, "clicks_brand_or_asin": 2_400 if not healthy else 9_000,
+             "purchases_total": 4_000, "purchases_brand_or_asin": 400 if not healthy else 1_300,
+             "cost_keyword": 900, **BAIT},
+            {"search_query": "gadget", "impressions_total": 500_000,
+             "impressions_brand_or_asin": 150_000, "clicks_total": 20_000,
+             "clicks_brand_or_asin": 5_800, "purchases_total": 2_000,
+             "purchases_brand_or_asin": 590, "cost_keyword": 400, **BAIT}]
         self.calls: list[tuple[str, dict]] = []
 
     def _terms(self, rng, healthy):
@@ -151,7 +168,8 @@ class Account:
                 rows = list(by_day.values())
             return self._page(rows, args)
         if tool == "get_stats":
-            table = {"keyword": self.targets, "target": [], "product": self.products}
+            table = {"keyword": self.targets, "target": [], "product": self.products,
+                     "sqpr": self.market}
             return self._page(table[args["table_name"]], args)
         if tool == "query_dataset":
             q = args["query"]

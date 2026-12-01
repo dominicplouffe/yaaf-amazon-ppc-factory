@@ -120,6 +120,23 @@ def test_a_review_may_not_pass_with_a_failed_criterion_or_an_unjudged_one():
     assert isinstance(verdict, Refuse) and "criteria.R7" in " ".join(verdict.problems)
 
 
+def test_a_review_walks_the_deck_slide_by_slide():
+    """Build, review, improve: the reviewer says what he traced on each slide,
+    and a pass leaves none to fix."""
+    slides = json.loads(_review().data)["slides"]
+    verdict = plugin.check_review(CONNECTED, _review(slides=slides[1:]), SUBJECT)
+    assert isinstance(verdict, Refuse)
+    assert f"slides does not cover {slides[0]['id']}" in " ".join(verdict.problems)
+    flagged = [{**slides[0], "verdict": "fix"}, *slides[1:]]
+    verdict = plugin.check_review(CONNECTED, _review(slides=flagged), SUBJECT)
+    assert isinstance(verdict, Refuse) and "slides still to fix" in " ".join(verdict.problems)
+    returned = plugin.check_review(CONNECTED, _review(slides=flagged, verdict="return"), SUBJECT)
+    assert isinstance(returned, Accept), returned
+    verdict = plugin.check_review(CONNECTED, _review(slides=None), SUBJECT)
+    assert isinstance(verdict, Refuse) and "slides is required" in " ".join(verdict.problems)
+    assert {"R14", "R15"} <= set(C.CRITERIA)
+
+
 def test_the_pages_say_draft_until_reviewed_and_the_html_is_the_report():
     pages = {p.name: p for p in plugin.render(CONNECTED, SUBJECT, False)}
     assert set(pages) == set(MANIFEST.platform_pages)
