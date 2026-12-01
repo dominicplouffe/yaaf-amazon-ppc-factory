@@ -254,3 +254,111 @@ def test_the_deck_reads_plainly():
     _slide(report, "S7")["takeaways"][0] = (
         "Budgetary exhaustion systematically curtails afternoon impression delivery.")
     _refused(report, "too hard to read")
+
+
+# ── what the review of this gate found ──────────────────────────────────────────
+
+
+@pytest.mark.parametrize("change", [
+    lambda r: r["directives"][0].update(kind="target", metric="acos", range=[28]),
+    lambda r: r["directives"][0].update(kind="target", metric="acos", range="ab"),
+    lambda r: r["directives"][0].update(kind="avoid", topic="words", terms=5),
+    lambda r: r["directives"][0].update(kind="launch", terms=5),
+    lambda r: r["directives"][0].update(kind="fact", area=["x"]),
+    lambda r: r["deck"]["slides"][0].update(slot=["x"]),
+    lambda r: r["deck"]["slides"][0].update(id=["x"]),
+    lambda r: r["deck"]["gaps"][0].update(slot=["x"]),
+    lambda r: r["moves"][0].update(id=["x"]),
+])
+def test_a_field_of_the_wrong_type_is_refused_with_what_to_fix(change):
+    report = _good()
+    change(report)
+    assert "could not be read" not in _refused(report)
+
+
+def test_every_binding_answer_fits_on_the_second_slide_however_many():
+    report = _good()
+    for k in range(6):
+        _ask_owner(report, f"Question {k}?", "Grow.",
+                   {"kind": "goal", "goal": "growth", "says": "We rank moves by growth."},
+                   "Grow.", "We rank by growth.")
+    assert isinstance(publish(report), Accept), publish(report)
+    report["deck"]["told"].append(report["deck"]["told"][0])
+    _refused(report, "deck.told holds 1-6")
+
+
+def test_his_acos_target_binds_acos_scales_only_and_never_the_launch_slide():
+    report = _good()
+    idx = _ask_owner(report, "What ACoS are you aiming for?", "28% to 33%.",
+                     {"kind": "target", "metric": "acos", "range": [28, 33],
+                      "says": "Every verdict is read against your 28-33% ACoS."},
+                     "28% to 33% ACoS.", "Every slide reads ACoS against your range.")
+    report["economics"]["bands"][0].update(affordable_acos=[28, 33], owner=idx,
+                                           basis="Your own target")
+    _slide(report, "S8")["exhibit"]["line"] = {"label": "Your target", "value": 33}
+    _slide(report, "S2")["exhibit"] = {
+        "kind": "scale", "title": "Share of sales from ads", "metric": "share",
+        "rows": [{"label": "Now", "value": 41}], "line": {"label": "Half", "value": 50}}
+    assert isinstance(publish(report), Accept), publish(report)
+    del _slide(report, "S2")["exhibit"]["metric"]
+    _refused(report, "line is 50%")
+
+
+def test_a_band_is_his_target_only_when_he_gave_one():
+    for owner in (0, 99):
+        report = _good()
+        report["economics"]["bands"][0]["owner"] = owner
+        _refused(report, "economics.bands[0].owner is the owner_inputs index of the ACoS target")
+
+
+def test_no_cost_talk_holds_for_the_headings_the_page_writes_itself():
+    report = _good()
+    _ask_owner(report, "What does it cost you?", "Don't talk about cost.",
+               {"kind": "avoid", "topic": "product_cost", "says": "No cost on any page."},
+               "Don't talk about cost.", "No page talks about cost.")
+    report["claims"][1]["statement"] = "An order brings in $20 after Amazon's fees."
+    report["claims"][2]["statement"] = "Customers reorder: a new buyer pays back up to 90% ACoS."
+    report["deck"]["asks"] = [{"question": "Which line should grow first?",
+                               "why": "It sets where new money goes."}]
+    assert isinstance(publish(report), Accept), publish(report)
+    page = C.render(report)
+    assert "afford" not in page.lower() and "margin" not in page.lower()
+    assert "## ACoS today, beside the range we judge it by" in page
+
+
+def test_a_launch_may_be_named_on_a_business_slide_never_on_a_finding():
+    report = _good()
+    _ask_owner(report, "Any launches coming?", "We launched lamps; they run high.",
+               {"kind": "launch", "terms": ["lamp"],
+                "says": "Lamps are judged as a launch, on rank and sales, not ACoS."},
+               "Lamps are a launch.", "We judge the new line on how it ranks.")
+    report["deck"]["slides"].insert(3, {
+        "id": "S4", "slot": "launch_progress", "tier": "context",
+        "title": "The new line is climbing the page", "sub": "Rank and sales since launch.",
+        "exhibit": {"kind": "table", "title": "Launch", "columns": ["Week", "Sales"],
+                    "rows": [["One", "Low"], ["Eight", "High"]]},
+        "takeaways": ["Sales grow each week.", "Rank is moving up."],
+        "claims": ["C1"], "source": "Amazon Ads campaign report, Sep 1 to Oct 30"})
+    _slide(report, "S2")["takeaways"][0] = "Rugs bring most sales; lamps bring a tenth."
+    assert isinstance(publish(report), Accept), publish(report)
+    _slide(report, "S7")["takeaways"][0] = "Lamps waste the most."
+    _refused(report, 'deck slide S7 names "lamp"')
+
+
+def test_what_would_let_us_see_more_keeps_why_and_reads_as_a_sentence():
+    report = _good()
+    report["not_covered"] = [{"area": "dsp", "title": "Display ads",
+                              "why": "The source has no DSP data.",
+                              "would_answer": "A DSP report for the period."}]
+    assert ("- **Display ads.** The source has no DSP data. What would answer it: a DSP "
+            "report for the period.") in C.render(report)
+
+
+@pytest.mark.parametrize("text", ["Wood grain boards sell best.",
+                                  "Gift receipt books sell best."])
+def test_a_crew_word_that_is_also_a_product_word_may_name_the_product(text):
+    report = _good()
+    _slide(report, "S5")["takeaways"][1] = text
+    assert isinstance(publish(report), Accept), publish(report)
+    _slide(report, "S5")["takeaways"][1] = "We read it at the campaign grain."
+    _refused(report, '"grain": the crew\'s word')

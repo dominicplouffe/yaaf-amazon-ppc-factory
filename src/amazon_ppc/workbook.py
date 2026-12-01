@@ -270,7 +270,7 @@ def build(report: dict, reviewed: bool = False) -> bytes:
         _header(ws, r, ["Verdict", "Tactic", "What the data showed", "$ a month", "Claims",
                         "Serves"])
         labels = dict(PLAYBOOK_GROUPS) | {"not_applicable": "Does not apply",
-                                          "not_assessed": "Could not check"}
+                                          "not_assessed": "Next to check"}
         for verdict, label in labels.items():
             for x in view["groups"][verdict]:
                 r += 1
@@ -344,7 +344,7 @@ def build(report: dict, reviewed: bool = False) -> bytes:
     _header(ws, r, ["Kind", "What", "Detail"])
     for x in report.get("not_covered") or []:
         r += 1
-        ws.append(["Not covered", x.get("title") or x["area"], x["why"]])
+        ws.append(["Would let us see more", x.get("title") or x["area"], x["why"]])
         _wrap(ws, r, 3)
     for x in report.get("assumptions") or []:
         r += 1

@@ -33,7 +33,7 @@ gate checks every page against them.
 
 | kind | When | Carries | What the gate holds |
 |---|---|---|---|
-| `target` | He gives an ACoS or TACoS goal | `metric`, `range` [low, high] | Every economics band (bar a launch) is his range, with `owner`; every scale chart's line sits in it. His target is the yardstick, not one you derive |
+| `target` | He gives an ACoS or TACoS goal | `metric`, `range` [low, high] | Every economics band (bar a launch) is his range, with `owner`; every ACoS scale chart's line sits in it (a scale that measures something else names it in `metric`; the launch slide's is exempt). His target is the yardstick, not one you derive |
 | `avoid` | He does not want a topic discussed | `topic`: `product_cost`, or `words` + `terms` | No page says those words: cost, margin, break-even, contribution, afford... Not in a claim, a move, a slide or a question to him |
 | `launch` | He says a line is new and runs high on purpose | `terms`: the words naming it ("lamp") | The line never names the headline, the lede, the answer, a top claim, the cleanup or a finding slide. It gets a `launch_progress` slide, judged on rank and sales, not ACoS |
 | `fact` | He states something the data cannot see, or sees wrongly | `area` (inventory, ...) | A finding in that area rests on his answer, never on data against it |
@@ -44,7 +44,8 @@ If the data seriously contradicts a directive, do not argue. Put it once,
 neutrally, in `asks`. Never as a finding, a side-by-side, or a rebuttal.
 
 Every directive that binds is shown on the second slide (`deck.told`): his
-words, shortened (`says`), and what the audit did with them (`we`).
+words, shortened (`says`), and what the audit did with them (`we`): six at
+most, more only when he gave more than six answers.
 
 ## 2. Fit the deck to the seller (`profile`)
 
