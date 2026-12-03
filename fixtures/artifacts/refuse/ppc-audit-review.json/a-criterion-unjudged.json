@@ -57,6 +57,14 @@
   "R15": {
    "verdict": "pass",
    "note": "checked against the receipts"
+  },
+  "R16": {
+   "verdict": "pass",
+   "note": "each insight names its move and its gain; the gain is the claim's own figure"
+  },
+  "R17": {
+   "verdict": "pass",
+   "note": "read as a grade-10 reader: plain words; background leads to a finding or sits in the appendix"
   }
  },
  "rederived": [

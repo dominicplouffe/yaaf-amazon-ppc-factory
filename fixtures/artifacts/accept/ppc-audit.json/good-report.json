@@ -25,7 +25,17 @@
   "portrait": "Vitamins, $30 average, 41% of buyers reorder.",
   "claims": [
    "C2"
-  ]
+  ],
+  "trend": {
+   "months": 2,
+   "sales_change": 4,
+   "spend_change": 6,
+   "ad_spend": 61000,
+   "tacos": 9,
+   "claims": [
+    "C1"
+   ]
+  }
  },
  "economics": {
   "bands": [
@@ -170,7 +180,8 @@
    "test": {
     "method": "backtest on 12 campaigns whose spend moved",
     "result": "model missed by 14%, naive by 27%"
-   }
+   },
+   "excludes": []
   },
   {
    "id": "C6",
@@ -260,7 +271,12 @@
      "script": "analysis/placements.py",
      "artifact": "ppc-data.json"
     }
-   ]
+   ],
+   "new_buyers": {
+    "share": 18,
+    "cost_per_buyer": 41,
+    "year_acos": 8
+   }
   },
   {
    "id": "C30",
@@ -331,6 +347,46 @@
     "C3"
    ],
    "tier": 10000
+  },
+  {
+   "id": "M2",
+   "action": "placement",
+   "entity": {
+    "type": "campaign",
+    "name": "SP - Line 2",
+    "campaign_id": "1002"
+   },
+   "today": 50,
+   "change_to": 0,
+   "why": "top of search sells at the same ACoS as the rest; the 50% boost buys nothing",
+   "expected_monthly": {
+    "spend": -400,
+    "sales": 0
+   },
+   "week": 1,
+   "set": {
+    "field": "placement_adjustment",
+    "from": 50,
+    "to": 0
+   },
+   "check": {
+    "day": 14,
+    "expect": "same orders a day, cost per click down",
+    "metric": "acos",
+    "op": "<=",
+    "value": 22
+   },
+   "stop_rule": "orders a day down 15% after 14 days: back to 50%",
+   "stop": {
+    "metric": "orders",
+    "op": "<",
+    "value": 40,
+    "min_clicks": 300,
+    "then": "undo"
+   },
+   "claims": [
+    "C9"
+   ]
   }
  ],
  "tiers": [
@@ -679,7 +735,10 @@
      "C2",
      "C3"
     ],
-    "source": "Amazon sales and repeat purchase report, Sep 1 to Oct 30"
+    "source": "Amazon sales and repeat purchase report, Sep 1 to Oct 30",
+    "leads_to": [
+     "S8"
+    ]
    },
    {
     "id": "S2",
@@ -712,7 +771,10 @@
     "claims": [
      "C1"
     ],
-    "source": "Amazon Ads and sales reports, Sep 1 to Oct 30"
+    "source": "Amazon Ads and sales reports, Sep 1 to Oct 30",
+    "leads_to": [
+     "S7"
+    ]
    },
    {
     "id": "S3",
@@ -743,7 +805,8 @@
     "claims": [
      "C4"
     ],
-    "source": "Amazon Ads keyword report, Sep 1 to Oct 30"
+    "source": "Amazon Ads keyword report, Sep 1 to Oct 30",
+    "appendix": true
    },
    {
     "id": "S5",
@@ -777,7 +840,10 @@
     "claims": [
      "C6"
     ],
-    "source": "Amazon Ads search term report, Sep 1 to Oct 30"
+    "source": "Amazon Ads search term report, Sep 1 to Oct 30",
+    "leads_to": [
+     "worry"
+    ]
    },
    {
     "id": "S6",
@@ -835,7 +901,7 @@
     },
     "takeaways": [
      "Shoppers click the Widget and buy the Gadget.",
-     "Judge the Widget ad on both, or it looks weak."
+     "Judged on its own sales, it looks weak."
     ],
     "claims": [
      "C30"
@@ -854,6 +920,11 @@
       ]
      ],
      "so": "Six dollars in ten went to the other product."
+    },
+    "act": {
+     "do": "Judge the Widget ad on the sales of both products.",
+     "gain": "You keep an ad that sells $18,000 of the Gadget.",
+     "ask": 1
     }
    },
    {
@@ -908,6 +979,13 @@
       ]
      ],
      "so": "The cheap campaign goes dark first."
+    },
+    "act": {
+     "do": "Raise the daily budget of the campaign that stops at 2 pm.",
+     "gain": "About $900 more sales a month at 16% ACoS.",
+     "moves": [
+      "M1"
+     ]
     }
    },
    {
@@ -953,6 +1031,13 @@
       ]
      ],
      "so": "The first sale looks dear; the buyer is not."
+    },
+    "act": {
+     "do": "Let ads that win new buyers run up to 90% ACoS.",
+     "gain": "A new buyer costs 30% of his year of sales, not 90%.",
+     "moves": [
+      "M1"
+     ]
     }
    },
    {
@@ -1005,6 +1090,13 @@
       ]
      ],
      "so": "The premium buys the same sale."
+    },
+    "act": {
+     "do": "Take the 50% top-of-search boost off.",
+     "gain": "The same sales for up to 50% less on those clicks.",
+     "moves": [
+      "M2"
+     ]
     }
    },
    {
@@ -1035,14 +1127,17 @@
      "C3",
      "C5"
     ],
-    "source": "Amazon Ads campaign report, 120 days"
+    "source": "Amazon Ads campaign report, 120 days",
+    "leads_to": [
+     "M1"
+    ]
    }
   ],
   "plan": [
    {
     "when": "Week 1",
     "title": "Fund the winners",
-    "text": "Raise the budget on the line that runs out.",
+    "text": "Raise the budget on the campaign that runs out.",
     "items": [
      "$150 to $210 a day"
     ]
@@ -1062,6 +1157,10 @@
    {
     "question": "What ACoS do you want to run at?",
     "why": "It sets the range we judge every campaign by."
+   },
+   {
+    "question": "Can we judge the Widget ad on Gadget sales too?",
+    "why": "Its clicks buy $18,000 of the Gadget."
    }
   ],
   "gaps": [

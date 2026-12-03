@@ -835,6 +835,14 @@ h1.m{font-size:70u}
 .xr{display:flex;justify-content:space-between;align-items:baseline;gap:20u;font-size:24u;padding:10u 0;border-top:1u solid rgba(46,15,79,.14)}
 .xr b{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
 .xs{font-size:23u;line-height:1.35;font-weight:600;color:var(--navy);margin-top:14u;padding-top:14u;border-top:2u solid var(--navy)}
+.xa{display:grid;grid-template-columns:1fr 1fr;gap:28u}
+.xa>div{border-top:3u solid var(--pink);padding-top:14u}
+.xa p{font-size:24u;line-height:1.3;font-weight:600;color:var(--navy);margin-top:8u}
+.stack .xa{grid-column:1/-1}
+.stack .xa p{font-size:21u}
+.has-act .tk{gap:18u}.has-act .tk li{font-size:28u}
+.rcard p.g{margin-top:16u;padding-top:0;border-top:none;color:var(--navy);font-weight:600}
+.rcard p.g b{display:block;font-size:15u;letter-spacing:.16em;text-transform:uppercase;color:var(--pink);margin-bottom:6u}
 .cover .in,.up .in,.end .in{padding-top:120u}
 .glow{position:absolute;inset:0;width:100%;height:100%}
 .cover .in{justify-content:flex-end;padding-bottom:150u}
@@ -924,6 +932,11 @@ h2{font-family:var(--serif);font-weight:400;font-size:52u;line-height:1.05;lette
 .xr{display:flex;justify-content:space-between;gap:14u;font-size:16u;padding:7u 0;border-top:1u solid rgba(46,15,79,.14)}
 .xr b{white-space:nowrap}
 .xs{font-size:16u;line-height:1.4;font-weight:600;color:var(--navy);margin-top:8u;padding-top:10u;border-top:2u solid var(--navy)}
+.xa{display:grid;grid-template-columns:1fr 1fr;gap:16u}
+.xa>div{border-top:2u solid var(--pink);padding-top:10u}
+.xa p{font-size:16u;line-height:1.4;font-weight:600;color:var(--navy);margin-top:6u}
+.rcard p.g{margin-top:10u;color:var(--navy);font-weight:600}
+.rcard p.g b{display:block;font-size:12u;letter-spacing:.16em;text-transform:uppercase;color:var(--pink)}
 .src{font-size:13u;color:var(--ink-3);margin-top:18u}
 .told{display:grid;grid-template-columns:repeat(var(--n),1fr);gap:16u}
 .tcard{background:var(--card);border-radius:22u;padding:24u 26u;box-shadow:0 1u 0 var(--line),0 18u 44u -26u rgba(46,15,79,.2)}
@@ -957,9 +970,14 @@ h2{font-family:var(--serif);font-weight:400;font-size:52u;line-height:1.05;lette
 """
 
 
-def _deck_slides(deck: dict) -> list[tuple[str, dict]]:
-    """The content slides in chapter order, each with its chapter."""
-    slides = [s for s in deck.get("slides") or [] if isinstance(s, dict)]
+APPENDIX = "Appendix"
+
+
+def _deck_slides(deck: dict, appendix: bool = False) -> list[tuple[str, dict]]:
+    """The content slides in chapter order, each with its chapter: the main
+    deck, or the background that goes after the plan."""
+    slides = [s for s in deck.get("slides") or [] if isinstance(s, dict)
+              and (s.get("appendix") is True) == appendix]
     return [(ch, s) for ch in CHAPTERS for s in slides if SLOTS.get(s.get("slot"), ("",))[0] == ch]
 
 
@@ -984,7 +1002,10 @@ def _read_cards(deck: dict, dots: bool = False) -> str:
     return (f'<div class="reads" style="--n:{len(read)}">' + "".join(
         f'<div class="rcard"><div class="n">{i if dots else f"{i:02d}"}</div>'
         f'<h3>{_e(s["title"])}</h3>'
-        f'<p>{_e((s.get("takeaways") or [""])[0])}</p></div>' for i, s in enumerate(read, 1))
+        f'<p>{_e((s.get("takeaways") or [""])[0])}</p>'
+        + (f'<p class="g"><b>What you get</b>{_e(s["act"]["gain"])}</p>'
+           if isinstance(s.get("act"), dict) and s["act"].get("gain") else "")
+        + '</div>' for i, s in enumerate(read, 1))
         + "</div>")
 
 
@@ -1015,11 +1036,20 @@ def _example(s: dict) -> str:
             f'</div>{rows}<div class="xs">{_e(ex["so"])}</div></div>')
 
 
+def _act(s: dict) -> str:
+    """What we do about it, and what he gets: the end of every insight."""
+    act = s.get("act")
+    if not isinstance(act, dict) or not act.get("do") or not act.get("gain"):
+        return ""
+    return (f'<div class="xa"><div><div class="xk">What we do</div><p>{_e(act["do"])}</p></div>'
+            f'<div><div class="xk">What you get</div><p>{_e(act["gain"])}</p></div></div>')
+
+
 def _takeaways(s: dict) -> str:
     tk = '<ul class="tk">' + "".join(f"<li>{_e(t)}</li>" for t in s.get("takeaways") or []) \
         + "</ul>"
-    ex = _example(s)
-    return f'<div class="aside">{tk}{ex}</div>' if ex else tk
+    ex, act = _example(s), _act(s)
+    return f'<div class="aside">{tk}{ex}{act}</div>' if ex or act else tk
 
 
 def _wide(ex: dict) -> bool:
@@ -1057,16 +1087,21 @@ def deck_page(report: dict, reviewed: bool = False) -> str:
     if up:
         body.append(f'<section><div class="upband">{_pattern("up")}<div class="in"><h2>'
                     f'{_e(deck["upside"]["title"])}</h2>{up}</div></div></section>')
-    current = None
-    for ch, s in _deck_slides(deck):
-        if ch != current:
-            current = ch
-            body.append(f'<div class="ch">{_e(CHAPTER_TITLES[ch])}</div>')
-        n += 1
-        body.append(_section(n, s["title"], s["sub"],
-                             f'<div class="card"><div class="slidecard"><div>{chart(s["exhibit"])}'
-                             f'</div>{_takeaways(s)}</div><div class="src">Source: '
-                             f'{_e(s["source"])}</div></div>'))
+    def content(slides, n, appendix=False):
+        current = None
+        for ch, s in slides:
+            label = CHAPTER_TITLES[ch] if not appendix else f"{APPENDIX} · {CHAPTER_TITLES[ch]}"
+            if label != current:
+                current = label
+                body.append(f'<div class="ch">{_e(label)}</div>')
+            n += 1
+            body.append(_section(n, s["title"], s["sub"],
+                                 f'<div class="card"><div class="slidecard"><div>'
+                                 f'{chart(s["exhibit"])}</div>{_takeaways(s)}</div>'
+                                 f'<div class="src">Source: {_e(s["source"])}</div></div>'))
+        return n
+
+    n = content(_deck_slides(deck), n)
     n += 1
     body.append(_section(n, "The plan.", "Small, safe steps. Every change has a check date and a "
                          "rule to undo it.", _plan(deck["plan"])))
@@ -1078,6 +1113,7 @@ def deck_page(report: dict, reviewed: bool = False) -> str:
                                  f'<div class="ask"><div class="n">ANSWER {i}</div>'
                                  f'<h5>{_e(a["question"])}</h5><p>{_e(a["why"])}</p></div>'
                                  for i, a in enumerate(asks, 1)) + "</div>"))
+    n = content(_deck_slides(deck, appendix=True), n, appendix=True)
     body.append(f'<footer><div>{_when(report)} · {_e(report.get("marketplace"))}</div>'
                 f'<div style="text-align:right">The full report holds the proof for every '
                 f'number.<br>{"Reviewed" if reviewed else "Draft · not yet reviewed"}</div>'
@@ -1129,12 +1165,16 @@ def deck_presentation(report: dict, reviewed: bool = False) -> str:
     up = _upside(deck)
     if up:
         slides.append(("What it is worth", deck["upside"]["title"], up, "", "", "", "up", ""))
-    for ch, s in _deck_slides(deck):
+    def content(sec, s):
         wide = _wide(s["exhibit"])
-        slides.append((CHAPTER_TITLES[ch], s["title"],
-                       f'<div class="card">{chart(s["exhibit"])}</div>{_takeaways(s)}',
-                       s["sub"], "m" if len(s["title"]) > 40 else "", s["source"], "",
-                       ("stack" if wide else "side") + (" has-x" if s.get("example") else "")))
+        return (sec, s["title"],
+                f'<div class="card">{chart(s["exhibit"])}</div>{_takeaways(s)}',
+                s["sub"], "m" if len(s["title"]) > 40 else "", s["source"], "",
+                ("stack" if wide else "side") + (" has-x" if s.get("example") else "")
+                + (" has-act" if isinstance(s.get("act"), dict) else ""))
+
+    for ch, s in _deck_slides(deck):
+        slides.append(content(CHAPTER_TITLES[ch], s))
     asks = deck.get("asks") or []
     steps = "".join(
         f'<div class="step">{"<div class=line></div>" if i < len(deck["plan"]) else ""}'
@@ -1146,6 +1186,8 @@ def deck_presentation(report: dict, reviewed: bool = False) -> str:
     slides.append(("Next steps", "The plan." if not asks else "The plan, and what we need from you",
                    f'<div style="width:100%"><div class="plan">{steps}</div>{_asks(asks)}</div>',
                    "", "", "", "end", ""))
+    slides += [content(f"{APPENDIX} · {CHAPTER_TITLES[ch]}", s)
+               for ch, s in _deck_slides(deck, appendix=True)]
     total = len(slides) + 1
     cover = (f'<section class="slide cover">{_glow("g1")}<div class="who">{_e(deck["title"])}</div>'
              f'<div class="in"><div class="eb">{MARK}Amazon advertising audit</div>'

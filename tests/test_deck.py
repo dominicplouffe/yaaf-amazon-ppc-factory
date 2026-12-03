@@ -9,12 +9,14 @@ them. Each test is a way the Abani audit went wrong, refused at the gate:
 """
 
 import copy
+import json
 
 import pytest
 from test_gates import GOOD, publish
 from yaaf_plugin_api import Accept, Refuse
 
 from amazon_ppc import contract as C
+from amazon_ppc import story
 
 
 def _refused(report, *says):
@@ -91,7 +93,10 @@ def test_a_growth_goal_leads_with_growth_not_with_savings():
     report = _good()
     for sid in ("S7", "S8"):  # both slides now rest on the fix, real case and all
         _slide(report, sid).update(claims=["C9"],
-                                   example=copy.deepcopy(_slide(report, "S9")["example"]))
+                                   example=copy.deepcopy(_slide(report, "S9")["example"]),
+                                   act={"do": f"Take the boost off where {sid} shows it.",
+                                        "gain": "Up to 50% less on those clicks.",
+                                        "moves": ["M2"]})
     _refused(report, "deck.read leads with 2 of 2 slides", "the owner's goal is growth")
     # An owner who asked for efficiency is not held to it.
     report["directives"][0].update(goal="profit")
@@ -158,7 +163,8 @@ def test_a_one_time_purchase_has_no_loyalty_stage():
         "exhibit": {"kind": "table", "title": "Stages", "columns": ["Stage", "Spend"],
                     "rows": [["Consideration", "Low"], ["Loyalty", "High"]]},
         "takeaways": ["Most money goes to buyers who know you.", "New buyers see little."],
-        "claims": ["C1"], "source": "Amazon Ads campaign report, Sep 1 to Oct 30"})
+        "claims": ["C1"], "source": "Amazon Ads campaign report, Sep 1 to Oct 30",
+        "leads_to": ["S8"]})
     assert isinstance(publish(report), Accept), publish(report)
     report["profile"]["purchase_cycle"] = {"value": "one_time", "owner": 1}
     _refused(report, "loyalty or retention stage")
@@ -346,6 +352,7 @@ def test_a_launch_may_be_named_on_a_business_slide_never_on_a_finding():
         "takeaways": ["Sales grow each week.", "Rank is moving up."],
         "claims": ["C1"], "source": "Amazon Ads campaign report, Sep 1 to Oct 30"})
     _slide(report, "S2")["takeaways"][0] = "Rugs bring most sales; lamps bring a tenth."
+    next(c for c in report["claims"] if c["id"] == "C5")["excludes"] = ["lamp"]
     assert isinstance(publish(report), Accept), publish(report)
     _slide(report, "S7")["takeaways"][0] = "Lamps waste the most."
     _refused(report, 'deck slide S7 names "lamp"')
@@ -376,13 +383,13 @@ def test_a_crew_word_that_is_also_a_product_word_may_name_the_product(text):
 def _waste(report, **sample):
     """The report with one thing called waste on the upside slide."""
     claim = next(c for c in report["claims"] if c["id"] == "C9")
-    claim["monthly_usd"] = 500
+    claim["monthly_usd"] = 800
     if sample:
         claim["sample"] = sample
     report["deck"]["upside"]["items"].append({
-        "kind": "waste", "label": "Spend that buys nothing", "value": "$500",
+        "kind": "waste", "label": "Spend that buys nothing", "value": "$800",
         "text": "A premium on every campaign that sells no better.", "claims": ["C9"],
-        "monthly_usd": 500})
+        "monthly_usd": 800})
     return report
 
 
@@ -432,10 +439,10 @@ def test_nothing_is_called_waste_on_a_short_run_or_a_few_clicks():
 def test_the_same_label_never_shows_two_numbers():
     """Abani: the brand's ACoS was 15.5% on one slide and 11% on another."""
     report = _good()
-    _slide(report, "S10")["exhibit"]["items"][0].update(label="ACoS", now="24%")
+    _slide(report, "S10")["exhibit"]["items"].append({"label": "ACoS", "now": "24%"})
     _refused(report, 'deck shows "ACoS" as 27% on slide S2 and 24% on slide S10',
              "one fact, one number, everywhere")
-    _slide(report, "S10")["exhibit"]["items"][0]["label"] = "ACoS after the move"
+    _slide(report, "S10")["exhibit"]["items"][-1]["label"] = "ACoS after the move"
     assert isinstance(publish(report), Accept), publish(report)
 
 
@@ -508,6 +515,9 @@ def test_price_against_rivals_is_a_mention_never_the_point():
     _refused(report, "S12 is the price_position slide: its tier is context",
              "price against rivals never leads the audit")
     price["tier"] = "context"
+    price["appendix"] = True  # one mention, after the plan
+    price["takeaways"] = ["Rivals sell for $8 less.", "Price is one reason of many."]
+    del price["act"]
     report["deck"]["read"] = ["S7", "S8"]
     assert isinstance(publish(report), Accept), publish(report)
 
@@ -561,3 +571,180 @@ def test_a_complex_finding_is_shown_happening_once():
     assert isinstance(publish(report), Accept), publish(report)
     _slide(report, "S2")["example"]["so"] = "Read at the campaign grain."
     _refused(report, '"grain": the crew\'s word')
+
+
+# ── what we do with it, and why it is good for him ─────────────────────────────
+# The owner on the 1.5 decks: the slides were insightful, but they did not say
+# what we do with each finding, or why it is good for him; some slides were
+# there only to look complete; and the words were still vague.
+
+
+def test_every_insight_says_what_we_do_and_what_he_gets():
+    report = _good()
+    del _slide(report, "S7")["act"]
+    _refused(report, "S7.act is required on an insight slide", "trivia")
+    # What he gets is said in money, and the money is the proof's own.
+    report = _good()
+    _slide(report, "S7")["act"]["gain"] = "More sales and a happier team."
+    _refused(report, "S7.act.gain says what he gets in a figure")
+    _slide(report, "S7")["act"]["gain"] = "About $4,000 more sales a month."
+    _refused(report, "S7.act.gain says $4,000", "the gain is the proof's own figure")
+    # The brand manager can do it on Monday: a move, or the owner's decision.
+    report = _good()
+    del _slide(report, "S7")["act"]["moves"]
+    _refused(report, "S7.act names the moves that carry it out")
+    _slide(report, "S7")["act"]["moves"] = ["M9"]
+    _refused(report, "S7.act names move 'M9', which is not in moves")
+    _slide(report, "S7")["act"]["moves"] = ["M1"]
+    # The act says the rest: an insight keeps two takeaways.
+    _slide(report, "S7")["takeaways"].append("Budgets are set once a year.")
+    _refused(report, "S7 is an insight: 1-2 takeaways")
+    # Background has no act; and a finding that does nothing is not an insight.
+    report = _good()
+    _slide(report, "S2")["act"] = copy.deepcopy(_slide(report, "S7")["act"])
+    _refused(report, "S2.act is for insight slides")
+
+
+def test_background_sets_up_a_finding_or_goes_to_the_appendix():
+    report = _good()
+    del _slide(report, "S1")["leads_to"]
+    _refused(report, "S1 is context in the main deck", "set appendix: true")
+    _slide(report, "S1")["leads_to"] = ["S2"]  # another background slide sets up nothing
+    _refused(report, "S1 is context in the main deck")
+    _slide(report, "S1")["leads_to"] = ["S8"]
+    assert isinstance(publish(report), Accept), publish(report)
+    # The appendix holds background only, never a finding.
+    _slide(report, "S7")["appendix"] = True
+    _refused(report, "S7 is insight: only context and diagnostic slides go to the appendix")
+    # And the main deck stays short: what is left over goes after the plan.
+    report = _good()
+    extra = copy.deepcopy(_slide(report, "S2"))
+    for i in range(C.MAX_MAIN_SLIDES):
+        report["deck"]["slides"].append(dict(copy.deepcopy(extra), id=f"X{i}",
+                                             takeaways=[f"Point {i} of the background."],
+                                             exhibit={"kind": "kpis", "title": f"Part {i}",
+                                                      "items": [{"label": f"Spend {i}",
+                                                                 "now": "$61k"}]}))
+    _refused(report, "slides before the plan;", "Move background that sets up nothing")
+
+
+def test_the_appendix_comes_after_the_plan_and_says_it_is_the_appendix():
+    report = json.loads(publish(GOOD).data)
+    for page in (story.presentation(report), story.page(report)):
+        plan = page.index("The plan")
+        assert page.index("Exact keywords sell best") > plan  # S3 is background
+        assert page.index("Your best campaigns stop at 2 pm") < plan
+        assert "Appendix · Current media coverage" in page
+        assert "What we do" in page and "What you get" in page
+        assert story._e(_slide(report, "S7")["act"]["do"]) in page
+    # The read cards say what he gets, not only what we found.
+    assert page.count('<p class="g"><b>What you get</b>') == len(report["deck"]["read"])
+
+
+def test_the_deck_says_it_in_words_he_does_not_have_to_look_up():
+    report = _good()
+    _slide(report, "S2")["takeaways"][1] = "There is headroom to scale TOS."
+    _refused(report, 'says "headroom": say "room to grow"', 'says "TOS": spell it out')
+    report = _good()
+    _slide(report, "S7")["takeaways"][1] = "Their spend pool runs dry by 2 pm."
+    _refused(report, 'says "spend pool": say "group"')
+    report = _good()
+    _slide(report, "S8")["takeaways"][1] = "Buyers who return 37.5% pay back up to 90%."
+    _refused(report, 'says "return 37.5%"')
+    # ACoS and TACoS are his words; a product called a pool float is a name.
+    report = _good()
+    _slide(report, "S11")["example"]["of"] = "The SP pool float"
+    assert isinstance(publish(report), Accept), publish(report)
+
+
+def test_a_title_says_what_its_slide_shows_and_a_point_is_made_once():
+    report = _good()
+    _slide(report, "S1")["title"] = "A $30 first sale can cost more"
+    _refused(report, "deck slide S1 says $30 in its title",
+             "the title says what the slide shows")
+    report = _good()
+    _slide(report, "S10")["takeaways"][1] = "Four in ten buyers order again."
+    _refused(report, "deck slides S1 and S10 both say")
+
+
+def test_a_sales_drop_is_explained_before_anything_is_cut():
+    report = _good()
+    del report["business"]["trend"]
+    _refused(report, "business.trend is required")
+    report = _good()
+    report["business"]["trend"].update(sales_change=-22, spend_change=-30)
+    _refused(report, "sales fell -22%: cause is required", "before you cut anything")
+    report["business"]["trend"]["cause"] = {"kind": "ad_spend", "claims": ["C1"]}
+    assert isinstance(publish(report), Accept), publish(report)
+    # Sales followed the budget down: the way back is spend that sells.
+    report["deck"]["upside"]["items"][0]["kind"] = "share"
+    _refused(report, "the way back is spend that sells")
+
+
+def test_his_ceiling_and_the_data_are_set_side_by_side_for_him_to_choose():
+    """Dr. Tobias: TACoS well under his ceiling while sales fell, and the
+    deck only trimmed. He chooses; the deck puts both paths in front of him."""
+    report = _good()
+    report["business"]["trend"].update(sales_change=-22, spend_change=-30,
+                                       cause={"kind": "ad_spend", "claims": ["C1"]})
+    _ask_owner(report, "Is there a TACoS you will not go over?", "Keep TACoS under 15%.",
+               {"kind": "target", "metric": "tacos", "range": [10, 15],
+                "says": "Total ad cost stays under 15% of all sales."},
+               "TACoS under 15%.", "Every plan keeps total ad cost under 15% of sales.")
+    _refused(report, "TACoS at 9%, under the 15% the owner allows", "tradeoff: true")
+    report["deck"]["asks"].append({"question": "Stay at 9% TACoS, or spend up to 15%?",
+                                   "why": "Sales fell; you have room under your ceiling.",
+                                   "tradeoff": True})
+    assert isinstance(publish(report), Accept), publish(report)
+    # Sales growing: nothing to weigh.
+    report["deck"]["asks"].pop()
+    report["business"]["trend"].update(sales_change=5, spend_change=2)
+    assert isinstance(publish(report), Accept), publish(report)
+
+
+def test_a_small_number_never_leads():
+    report = _good()
+    report["deck"]["upside"]["items"][0].update(value="$400", monthly_usd=400, claims=["C7"])
+    _refused(report, "deck.upside.items[0] is $400 a month", "too small to headline")
+    report = _good()
+    report["business"]["trend"]["ad_spend"] = 200000  # $900 is now under 1% of the ads
+    _refused(report, "deck slide S7 leads the deck with $900", "a small number never leads")
+
+
+def test_shoppers_who_click_and_do_not_buy_are_not_won_with_bids():
+    report = _good()
+    next(c for c in report["claims"] if c["id"] == "C3")["share"] = {"click": 20, "purchase": 8}
+    _refused(report, "move M1 buys more clicks on C3", "click and do not buy",
+             "deck slide S8 shows shoppers who click and do not buy")
+    # Bought at its share of clicks: more clicks are fine.
+    next(c for c in report["claims"] if c["id"] == "C3")["share"] = {"click": 20, "purchase": 17}
+    assert isinstance(publish(report), Accept), publish(report)
+
+
+def test_a_returning_buyer_is_judged_on_his_year_before_anything_is_cut():
+    """Vitamins: a 100% ACoS first order is good business when buyers reorder."""
+    report = _good()
+    del next(c for c in report["claims"] if c["id"] == "C9")["new_buyers"]
+    _refused(report, "move M2 cuts spend", "new_buyers", "Never cut on the first order")
+    # Switching off what wins buyers inside the acquire band is refused; a trim is not.
+    report = _good()
+    report["moves"][1].update(action="pause", set={"field": "state", "from": "enabled",
+                                                   "to": "paused"})
+    _refused(report, "move M2 switches off what wins new buyers at 8% ACoS")
+    # A seller whose customer buys once is judged on the sale.
+    report = _good()
+    del next(c for c in report["claims"] if c["id"] == "C9")["new_buyers"]
+    report["profile"]["purchase_cycle"] = {"value": "one_time", "claims": ["C2"]}
+    assert "move M2 cuts spend" not in " ".join(getattr(publish(report), "problems", ()))
+
+
+def test_a_forecast_leaves_out_the_launch_and_a_line_is_never_tacos_over_ad_share():
+    report = _good()
+    _ask_owner(report, "Any launches coming?", "We launched lamps; they run high.",
+               {"kind": "launch", "terms": ["lamp"],
+                "says": "Lamps are judged as a launch, on rank and sales, not ACoS."},
+               "Lamps are a launch.", "We judge the new line on how it ranks.")
+    _refused(report, "claim C5 forecasts the scale tiers", "(lamp)")
+    report = _good()
+    _slide(report, "S8")["exhibit"]["line"]["value"] = 33  # 9% TACoS over 27% ad share
+    _refused(report, "its ACoS line (33%)", "never a line for one product or search")

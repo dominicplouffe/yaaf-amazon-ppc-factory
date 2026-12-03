@@ -151,13 +151,35 @@ checked at the gate (`contract.py`) and taught in `skills/ppc-story.md`:
   `share_opportunity`). Price against rivals is one context slide.
 - **Build, review, improve, review.** A numbers pass and a reader pass by
   seats that did not write the deck, recorded in `deck.rounds`, three at most.
+- **Every insight says what we do and what he gets.** `act` on each insight
+  slide: the change (`do`), what he gets in money (`gain`, the proof's own
+  figure) and the moves that carry it out, or the decision he makes first.
+  The read cards print the gain under each finding.
+- **Every slide earns its place.** Background names the finding or move it
+  sets up (`leads_to`), or goes to the appendix after the plan. Twelve slides
+  at most before the plan; no point said twice; a title's figure is on its
+  slide.
+- **Words he does not have to look up.** Grade 10, written for someone who
+  reads English as a second language: crew words (leak, bucket, headroom,
+  halo, incremental) and short forms other than ACoS, TACoS, ROAS, ASIN and
+  FBA are refused with the plain word to use.
+- **Why sales moved, before any cut.** `business.trend` sets sales against
+  ad spend; a drop of 10% or more names its cause first. When his TACoS
+  ceiling has room while sales fall, an ask sets both paths in front of him.
+  A small number (under 1% of a month's ads) never leads.
+- **A returning buyer is judged on his year.** On a repeat-purchase seller,
+  every cut cites the new-buyer check (`ppckit.economics.new_buyer_value`);
+  shoppers who click and do not buy are not answered with bids; a forecast
+  leaves out the launches; an ACoS line is a target or a band, never TACoS
+  over ad share.
 
 The pages carry two open-licensed typefaces (Instrument Serif and Manrope,
 SIL OFL, in `src/amazon_ppc/fonts/`) inside the file: nothing is fetched.
 
-The review grades fifteen criteria and walks the deck slide by slide; R12
-(follows the owner), R13 (tells him something new), R14 (numbers agree) and
-R15 (read in five minutes) read it as he would.
+The review grades seventeen criteria and walks the deck slide by slide; R12
+(follows the owner), R13 (tells him something new), R14 (numbers agree), R15
+(read in five minutes), R16 (says what to do and why) and R17 (plain words,
+every slide earns its place) read it as he would.
 
 ## History
 

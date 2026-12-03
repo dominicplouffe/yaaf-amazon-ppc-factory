@@ -124,14 +124,18 @@ The deck follows a fixed spine: what he told us, our read, then business,
 media and opportunities. The obvious fixes share one cleanup slide; at least
 three insight slides lead, and one slide says what acting on it is worth
 (`upside`): spend that has been bad long enough to stop, sales more spend
-would add, share to win.
+would add, share to win. Each insight ends with what we do and what he gets
+(`act`); background sets up a finding or goes to the appendix; and how sales
+moved, and why, comes before any cut (`business.trend`).
 
 Then build, review, improve, review, two or three times and no more:
 1. The lead drafts the deck.
 2. **Numbers pass** (the Numbers seat): every figure on every slide traced to
    its claim and compared with the same fact on other slides. The lead fixes.
 3. **Reader pass** (the Executability seat): read cold in five minutes as the
-   owner. Do the titles alone tell the story? The lead fixes.
+   owner, who reads at grade 10, maybe in his second language. Do the titles
+   alone tell the story? Does each insight say what we do on Monday and what
+   he gets? Is any slide there only to look complete? The lead fixes.
 4. Record both in `deck.rounds` and publish. The reviewer, a different seat
    again, tries to break it against the rubric and walks the deck slide by
    slide: did we follow him, did we tell him anything he did not know, do the

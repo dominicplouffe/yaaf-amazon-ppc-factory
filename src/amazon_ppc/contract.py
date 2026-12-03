@@ -48,7 +48,7 @@ from importlib import resources
 
 from amazon_ppc import fields as evidence
 from amazon_ppc import playbook as PB
-from amazon_ppc.ppckit import SCALE_TIERS
+from amazon_ppc.ppckit import SCALE_TIERS, SHARE_DROP
 
 #: The report the crew publishes, the review a different seat publishes, and
 #: the readable pages the platform writes from the accepted report.
@@ -513,6 +513,7 @@ def check_report(raw: bytes | str, offered: set[str], *, receipts=None,
     problems += _check_directives(report.get("directives"), told,
                                   worry.get("owner") if isinstance(worry, dict) else None)
     problems += _check_deck(report.get("deck"), report, by_id)
+    problems += _check_value(report, by_id)
     # The one page used to be written as `story`. A report may still carry
     # one; it is held to its old rules, and the pages draw from the deck.
     if report.get("story") is not None:
@@ -1278,7 +1279,8 @@ def owner_texts(report: dict) -> list[tuple[str, str]]:
             for k, v in node.items():
                 if k not in ("claims", "id", "slot", "tier", "kind", "tone", "icon", "angle",
                              "chapter", "gaps", "read", "owner", "value", "better", "stages",
-                             "highlight"):
+                             "highlight", "leads_to", "moves", "from", "appendix",
+                             "tradeoff", "ask"):
                     walk(v, f"{where}.{k}")
         elif isinstance(node, list):
             for i, v in enumerate(node):
@@ -1357,6 +1359,65 @@ FUNNEL_STAGES = ("awareness", "discovery", "consideration", "conversion", "purch
 ANGLES = ("repeat", "single_sale")
 EXHIBIT_KINDS = (*CHART_KINDS, "trend", "table", "kpis")
 MIN_INSIGHTS = 3
+#: The slides the owner sits through before the plan. Background that sets up
+#: no finding and no change goes to the appendix, after the plan.
+MAX_MAIN_SLIDES = 12
+#: An insight slide says what to do and what he gets: in this many characters.
+ACT_CHARS = 70
+#: Sales down this much (percent, against the period before) is a decline: the
+#: deck says why before it cuts anything.
+DECLINE_PCT = -10
+#: What made sales move. ad_spend: sales followed the ad budget down.
+TREND_CAUSES = ("ad_spend", "share", "price", "stock", "season", "listing", "market",
+                "ads", "launch")
+#: A figure under this share of a month's ad spend is too small to lead with:
+#: it goes on the cleanup slide or in the plan, never on the upside or a lead.
+SMALL_SHARE = 0.01
+#: Changes that win a conversion problem: the page, the offer, a test.
+CONVERSION_ACTIONS = ("listing", "price", "test", "inventory", "other")
+#: Changes that buy more of the same clicks.
+MORE_CLICKS = ("bid", "budget", "placement", "keyword_add", "target_add", "campaign_create")
+#: Words the owner should not have to look up, and what to say instead. The
+#: deck is read by someone who reads at grade 10, maybe in a second language.
+PLAIN_WORDS = {
+    "leak": "money spent with no sale", "bucket": "group", "headroom": "room to grow",
+    "lever": "change", "leverage": "use", "unlock": "get", "incremental": "extra",
+    "cannibalize": "take sales from", "cannibalise": "take sales from",
+    "cannibalization": "takes sales from", "cannibalisation": "takes sales from",
+    "halo": "sales of your other products", "marginal": "the next dollar",
+    "elasticity": "how sales follow spend", "optimize": "improve", "optimise": "improve",
+    "optimization": "work", "optimisation": "work", "granular": "detailed",
+    "holistic": "whole", "synergy": "work together", "cadence": "how often",
+    "low-hanging fruit": "easy wins", "move the needle": "change sales",
+    "double down": "put more into", "deep dive": "close look", "north star": "main goal",
+    "flywheel": "cycle", "tailwind": "help", "headwind": "drag", "actionable": "you can do",
+    "learnings": "what we learned", "net-new": "new", "exploring": "testing",
+    "explore": "test", "named moves": "the changes", "levers": "changes",
+    "underindex": "is low", "overindex": "is high", "attribution window": "days Amazon counts",
+    "scalable": "can grow", "runway": "time", "bandwidth": "time",
+}
+#: Crew words that are also ordinary words count only as the crew uses them.
+PLAIN_AS_USED = {
+    "pool": (re.compile(r"\b(?:spend|budget|campaign|keyword|target|search|ad|growth|test|"
+                        r"money) pools?\b|\b(?:per|each|this|that|every|a) pool\b"), "group"),
+    "return": (re.compile(r"\breturns? (?:of )?\d[\d.,]*\s?%"),
+               "ACoS X%, or $Y of sales for each $1 of ads"),
+    "the line": (re.compile(r"\b(?:above|below|under|over|past|clears?|beats?) the line\b"),
+                 "your target"),
+}
+#: Short forms the owner may not know. ACoS, TACoS, ROAS, ASIN and FBA he
+#: uses every day; anything else is spelled out.
+ABBREVIATIONS = {
+    "CVR": "conversion rate", "CTR": "click rate", "CPC": "cost per click",
+    "NTB": "new buyers", "SQP": "Amazon's search report", "TOS": "top of search",
+    "ROS": "rest of search", "PDP": "product page", "ATC": "add to cart",
+    "AOV": "average order", "CPA": "cost per order", "SP": "Sponsored Products",
+    "SB": "Sponsored Brands", "SD": "Sponsored Display", "SBV": "Sponsored Brands video",
+    "KPI": "number we watch", "YoY": "against last year", "MoM": "against last month",
+    "WoW": "against last week", "QoQ": "against last quarter", "BSR": "best seller rank",
+    "CPM": "cost per 1,000 views", "LTV": "sales over a buyer's year",
+    "CAC": "cost per new buyer", "TROAS": "target return",
+}
 
 
 KPI_VALUE = re.compile(r"^[~≈]?-?[$£€]?\d[\d.,]*\s?(%|k|K|M|B|x|pts?|days?|hrs?)?$")
@@ -1932,6 +1993,309 @@ def _check_rounds(rounds) -> list[str]:
     return out
 
 
+def _set_change(m: dict) -> float | None:
+    st = m.get("set") if isinstance(m.get("set"), dict) else {}
+    a, b = st.get("from"), st.get("to")
+    return float(b) - float(a) if _number(a) and _number(b) else None
+
+
+def _cuts(m: dict) -> bool:
+    """A move that takes money or reach away from what it touches."""
+    if m.get("action") in ("pause", "negative_add"):
+        return True
+    ch = _set_change(m)
+    return m.get("action") in ("bid", "budget", "placement") and ch is not None and ch < 0
+
+
+def _raises(m: dict) -> bool:
+    """A move that buys more of the clicks the account already gets."""
+    if m.get("action") in ("keyword_add", "target_add", "campaign_create"):
+        return True
+    ch = _set_change(m)
+    return m.get("action") in MORE_CLICKS and ch is not None and ch > 0
+
+
+def _not_bought(c: dict) -> bool:
+    """Shoppers click it and do not buy it: a page, price or offer problem."""
+    sh = c.get("share") if isinstance(c.get("share"), dict) else {}
+    click, buy = sh.get("click"), sh.get("purchase")
+    return _number(click) and _number(buy) and click > 0 and buy < SHARE_DROP * click
+
+
+def _check_value(report: dict, claims: dict) -> list[str]:
+    """What the owner does with each finding, and why it is good for him:
+    every insight says what we change and what he gets; background earns its
+    place or goes to the appendix; a decline is explained before a cut; the
+    owner's own ceiling is weighed against what the data says; small numbers
+    never lead; and the numbers a forecast or a line rests on are the right
+    ones."""
+    deck = report.get("deck")
+    if not isinstance(deck, dict) or not isinstance(deck.get("slides"), list):
+        return []
+    out: list[str] = []
+    moves = {m["id"]: m for m in report.get("moves") or [] if isinstance(m, dict)
+             and isinstance(m.get("id"), str)} if isinstance(report.get("moves"), list) else {}
+    slides = [s for s in deck["slides"] if isinstance(s, dict) and isinstance(s.get("id"), str)]
+    by_id = {s["id"]: s for s in slides}
+    asks = deck.get("asks") if isinstance(deck.get("asks"), list) else []
+    read = _ids(deck.get("read"))
+    business = report.get("business") if isinstance(report.get("business"), dict) else {}
+    trend = business.get("trend")
+
+    def move_numbers(ids):
+        return [n for r in ids if r in moves for n in _claim_numbers(
+            {"e": moves[r].get("expected_monthly"), "s": moves[r].get("set")})]
+
+    # What we do with it, and what he gets.
+    for s in slides:
+        w = f"deck slide {s['id']}"
+        own = [claims[c] for c in _ids(s.get("claims")) if c in claims]
+        if s.get("tier") != "insight":
+            if s.get("act") is not None:
+                out.append(f"{w}.act is for insight slides; this one is {s.get('tier')}")
+            continue
+        tk = s.get("takeaways")
+        if isinstance(tk, list) and len(tk) > 2:
+            out.append(f"{w} is an insight: 1-2 takeaways, and act says the rest (what we do, "
+                       "what you get)")
+        act = s.get("act")
+        if not isinstance(act, dict) or not _line(act.get("do"), ACT_CHARS) \
+                or not _line(act.get("gain"), ACT_CHARS):
+            out.append(f"{w}.act is required on an insight slide: {{do (≤{ACT_CHARS}: the "
+                       f"change we make, starting with a verb), gain (≤{ACT_CHARS}: what he "
+                       "gets, with its figure), moves (the moves that do it) or ask (the "
+                       "deck.asks index he must answer first)}. A finding without what to do "
+                       "about it is trivia")
+            continue
+        refs = _ids(act.get("moves"))
+        ask = act.get("ask")
+        has_ask = isinstance(ask, int) and not isinstance(ask, bool) and 0 <= ask < len(asks)
+        if not refs and not has_ask:
+            out.append(f"{w}.act names the moves that carry it out, or the deck.asks index "
+                       "of the decision he makes first: the brand manager must be able to "
+                       "do it on Monday")
+        for r in refs:
+            if r not in moves:
+                out.append(f"{w}.act names move {r!r}, which is not in moves")
+        gains = _figures(act["gain"], marked=True)
+        numbers = [n for c in own for n in _claim_numbers(c)] + move_numbers(refs)
+        if not gains:
+            out.append(f"{w}.act.gain says what he gets in a figure (\"$900 more sales a "
+                       "month\", \"9 points off ACoS\"): why it is good for him, in money")
+        for v, written in gains:
+            if numbers and not _agrees(v, numbers, written.endswith("%")):
+                out.append(f"{w}.act.gain says {written}, and neither its claims nor its "
+                           "moves hold that number: the gain is the proof's own figure")
+        if any(_not_bought(c) for c in own) and refs and not any(
+                moves.get(r, {}).get("action") in CONVERSION_ACTIONS for r in refs):
+            out.append(f"{w} shows shoppers who click and do not buy: what we do is fix "
+                       "why they do not buy (page, price, reviews, delivery), with a "
+                       f"{'|'.join(CONVERSION_ACTIONS)} move. More bids buy more of the "
+                       "same clicks")
+        if s["id"] in read and isinstance(trend, dict) and _number(trend.get("ad_spend")):
+            usd = [v for v, written in gains if "$" in written]
+            if usd and max(usd) < SMALL_SHARE * trend["ad_spend"]:
+                out.append(f"{w} leads the deck with ${max(usd):,.0f}, under "
+                           f"{SMALL_SHARE:.0%} of ${trend['ad_spend']:,.0f} a month of ads: "
+                           "a small number never leads. Put it on the cleanup slide or in "
+                           "the plan, and lead with what is big")
+
+    # Background earns its place, or goes to the appendix.
+    main = [s for s in slides if s.get("appendix") is not True]
+    for s in slides:
+        w = f"deck slide {s['id']}"
+        if s.get("appendix") is True:
+            if s.get("tier") not in ("context", "diagnostic"):
+                out.append(f"{w} is {s.get('tier')}: only context and diagnostic slides go "
+                           "to the appendix")
+            continue
+        if s.get("appendix") is not None:
+            out.append(f"{w}.appendix is true or left out")
+        # The cleanup is the week's to-do; a launch is there because he named it.
+        if s.get("tier") not in ("context", "diagnostic") \
+                or s.get("slot") in ("cleanup", "launch_progress"):
+            continue
+        lead = _ids(s.get("leads_to"))
+        worry = isinstance((report.get("answer") or {}).get("worry"), dict) \
+            if isinstance(report.get("answer"), dict) else False
+        bad = [r for r in lead if not ((r in by_id and by_id[r].get("tier") == "insight"
+                                        and by_id[r].get("appendix") is not True)
+                                       or r in moves or (r == "worry" and worry))]
+        if not lead or bad:
+            out.append(f"{w} is {s.get('tier')} in the main deck: leads_to names the insight "
+                       "slide or the move it sets up (or \"worry\": it answers his worry), "
+                       "and its last takeaway says how. If it "
+                       "sets up nothing, it is there to look complete: set appendix: true")
+    if len(main) > MAX_MAIN_SLIDES:
+        out.append(f"deck has {len(main)} slides before the plan; {MAX_MAIN_SLIDES} at most. "
+                   "Move background that sets up nothing to the appendix (appendix: true)")
+
+    # Each point once; each title says what its slide shows.
+    seen: dict[str, str] = {}
+    for s in slides:
+        tk = s.get("takeaways") if isinstance(s.get("takeaways"), list) else []
+        act = s.get("act") if isinstance(s.get("act"), dict) else {}
+        for t in [*tk, act.get("do")]:
+            if not isinstance(t, str):
+                continue
+            key = re.sub(r"[^a-z0-9$%]+", " ", t.lower()).strip()
+            first = seen.setdefault(key, s["id"])
+            if first != s["id"]:
+                out.append(f"deck slides {first} and {s['id']} both say \"{t[:80]}\": say a "
+                           "point once, where it is proved")
+        body = {"t": tk, "x": s.get("exhibit"), "e": (s.get("example") or {}).get("rows")
+                if isinstance(s.get("example"), dict) else None, "a": act.get("gain")}
+        nums = _claim_numbers(body)
+        title = s.get("title") if isinstance(s.get("title"), str) else ""
+        for v, written in _figures(title, marked=True):
+            if not _agrees(v, nums, written.endswith("%")):
+                out.append(f"deck slide {s['id']} says {written} in its title, and its chart, "
+                           "takeaways and example never show it: the title says what the "
+                           "slide shows")
+
+    # How sales moved, and why, before anything is cut.
+    if not isinstance(trend, dict) or not all(_number(trend.get(k)) for k in (
+            "sales_change", "spend_change", "ad_spend", "tacos")) \
+            or not isinstance(trend.get("months"), int) or trend["months"] < 1 \
+            or trend["ad_spend"] <= 0 or not _ids(trend.get("claims")):
+        out.append("business.trend is required: {months (the period compared, against the "
+                   "same length before), sales_change and spend_change (percent), ad_spend "
+                   "(dollars a month), tacos (percent), claims}. How sales and ad spend moved "
+                   "comes before any advice")
+        trend = None
+    else:
+        for r in _ids(trend.get("claims")):
+            if r not in claims:
+                out.append(f"business.trend names claim {r!r}, which is not in claims")
+    declining = trend is not None and trend["sales_change"] <= DECLINE_PCT
+    if declining:
+        cause = trend.get("cause") if isinstance(trend.get("cause"), dict) else {}
+        cc = [c for c in _ids(cause.get("claims")) if c in claims]
+        if cause.get("kind") not in TREND_CAUSES or not cc:
+            out.append(f"business.trend says sales fell {trend['sales_change']:g}%: cause is "
+                       f"required, {{kind: {'|'.join(TREND_CAUSES)}, claims}}. Set sales "
+                       "against ad spend, share, price and stock over time, and say why "
+                       "before you cut anything")
+        else:
+            for s in slides:
+                if s.get("slot") == "revenue_trend" and not set(cc) & set(_ids(s.get("claims"))):
+                    out.append(f"deck slide {s['id']} shows sales falling: it cites the claim "
+                               f"that says why ({', '.join(cc)}) and says it in a takeaway")
+            up = deck.get("upside") if isinstance(deck.get("upside"), dict) else {}
+            if cause.get("kind") == "ad_spend" and not any(
+                    isinstance(i, dict) and i.get("kind") == "growth"
+                    for i in up.get("items") or [] if isinstance(up.get("items"), list)):
+                out.append("sales fell with ad spend (business.trend.cause): the way back is "
+                           "spend that sells, so deck.upside carries a growth item, not only "
+                           "cuts")
+    # His ceiling against what the data says: he chooses, with both in front of him.
+    for d in directives(report, "target"):
+        rng = d.get("range")
+        if d.get("metric") != "tacos" or not declining or not (
+                isinstance(rng, list) and len(rng) == 2 and all(_number(x) for x in rng)):
+            continue
+        if trend["tacos"] >= rng[1]:
+            continue
+        ok = False
+        for a in asks:
+            if isinstance(a, dict) and a.get("tradeoff") is True:
+                nums = [v for v, _ in _figures(f"{a.get('question')} {a.get('why')}")]
+                ok = ok or (_agrees(rng[1], nums) and _agrees(trend["tacos"], nums))
+        if not ok:
+            out.append(f"sales fell {trend['sales_change']:g}% with TACoS at "
+                       f"{trend['tacos']:g}%, under the {rng[1]:g}% the owner allows "
+                       f"(owner_inputs[{d.get('owner')}]): add an ask with tradeoff: true that "
+                       "sets both in front of him (stay where you are, or spend up to your "
+                       "ceiling to win sales back), each with its figure")
+
+    # Small numbers never headline.
+    if trend is not None:
+        up = deck.get("upside") if isinstance(deck.get("upside"), dict) else {}
+        for i, it in enumerate(up.get("items") or [] if isinstance(up.get("items"), list)
+                               else []):
+            if isinstance(it, dict) and it.get("kind") != "share" \
+                    and _number(it.get("monthly_usd")) \
+                    and it["monthly_usd"] < SMALL_SHARE * trend["ad_spend"]:
+                out.append(f"deck.upside.items[{i}] is ${it['monthly_usd']:,.0f} a month, "
+                           f"under {SMALL_SHARE:.0%} of ${trend['ad_spend']:,.0f} of ads: too "
+                           "small to headline. Put it on the cleanup slide or in the plan")
+
+    # Shoppers who click and do not buy are not won with bids.
+    for m in moves.values():
+        hit = [c for c in _ids(m.get("claims")) if c in claims and _not_bought(claims[c])]
+        if hit and _raises(m):
+            out.append(f"move {m['id']} buys more clicks on {', '.join(hit)}, where shoppers "
+                       "click and do not buy: that is a page, price or delivery problem. Fix "
+                       "why they do not buy first (kit: share.gaps, pattern not_bought)")
+
+    # A buyer who comes back is judged on his year, not his first order.
+    if "replenishment" in profile_values(report, "purchase_cycle"):
+        econ = report.get("economics") if isinstance(report.get("economics"), dict) else {}
+        hi = [b["target_acos"][1] for b in econ.get("bands") or []
+              if isinstance(econ.get("bands"), list) and isinstance(b, dict)
+              and b.get("job") == "acquire" and isinstance(b.get("target_acos"), list)
+              and len(b["target_acos"]) == 2 and _number(b["target_acos"][1])]
+        for m in moves.values():
+            if not _cuts(m):
+                continue
+            nb = [claims[c]["new_buyers"] for c in _ids(m.get("claims")) if c in claims
+                  and isinstance(claims[c].get("new_buyers"), dict) and all(
+                      _number(claims[c]["new_buyers"].get(k))
+                      for k in ("share", "cost_per_buyer", "year_acos"))]
+            if not nb:
+                out.append(f"move {m['id']} cuts spend, and this seller's buyers come back "
+                           "(purchase_cycle replenishment): a claim it cites carries "
+                           "new_buyers {share (% of its orders from new buyers), "
+                           "cost_per_buyer, year_acos (ACoS over a new buyer's first year)} "
+                           "(kit: economics.new_buyer_value). Never cut on the first "
+                           "order's ACoS alone")
+            elif hi and m.get("action") in ("pause", "negative_add") \
+                    and min(x["year_acos"] for x in nb) <= max(hi):
+                out.append(f"move {m['id']} switches off what wins new buyers at "
+                           f"{min(x['year_acos'] for x in nb):g}% ACoS over their first year, "
+                           f"inside the {max(hi):g}% the acquire band allows: keep it, or "
+                           "trim its bid and watch the new buyers it wins")
+
+    # A forecast leaves out what the owner said is a launch.
+    terms = [t for d in directives(report, "launch") for t in (
+        d.get("terms") if isinstance(d.get("terms"), list) else []) if isinstance(t, str)]
+    fc = {t.get("forecast_claim") for t in report.get("tiers") or []
+          if isinstance(report.get("tiers"), list) and isinstance(t, dict)}
+    for cid in sorted(c for c in fc if isinstance(c, str) and c in claims):
+        ex = {x.lower() for x in claims[cid].get("excludes") or []
+              if isinstance(claims[cid].get("excludes"), list) and isinstance(x, str)}
+        missing = [t for t in terms if t.lower() not in ex]
+        if missing:
+            out.append(f"claim {cid} forecasts the scale tiers: excludes lists what the owner "
+                       f"called a launch ({', '.join(missing)}) and any campaign under 60 "
+                       "days old. A launch spends on purpose; it is not how this account "
+                       "answers more money")
+
+    # A target line on an ACoS chart is his ACoS target or a band's: never a
+    # TACoS divided by the ad share of sales.
+    acos_owner = [d for d in directives(report, "target") if d.get("metric") == "acos"]
+    econ = report.get("economics") if isinstance(report.get("economics"), dict) else {}
+    bands = [b["target_acos"] for b in econ.get("bands") or []
+             if isinstance(econ.get("bands"), list) and isinstance(b, dict)
+             and isinstance(b.get("target_acos"), list) and len(b["target_acos"]) == 2
+             and all(_number(x) for x in b["target_acos"])]
+    for s in slides:
+        ex = s.get("exhibit") if isinstance(s.get("exhibit"), dict) else {}
+        line = ex.get("line") if isinstance(ex.get("line"), dict) else None
+        if ex.get("kind") != "scale" or line is None or ex.get("metric", "acos") != "acos" \
+                or s.get("slot") == "launch_progress" or not _number(line.get("value")):
+            continue
+        v = line["value"]
+        ranges = bands + [d["range"] for d in acos_owner if isinstance(d.get("range"), list)
+                          and len(d["range"]) == 2 and all(_number(x) for x in d["range"])]
+        if not any(lo <= v <= hi for lo, hi in ranges):
+            out.append(f"deck slide {s['id']}: its ACoS line ({v:g}%) is the owner's ACoS "
+                       "target or inside an economics band's range. A TACoS goal divided by "
+                       "the ad share of sales is an account number, never a line for one "
+                       "product or search")
+    return out
+
+
 def _check_owner(report: dict, claims: dict) -> list[str]:
     """The owner's directives against everything a page prints, the profile's
     word on what Amazon's data can see, and the writing rules on the deck."""
@@ -2099,7 +2463,34 @@ def _check_deck_words(report: dict) -> list[str]:
     if long:
         out.append(f"deck has a sentence over {STORY_SENTENCE_WORDS} words: \"{long[:120]}\". "
                    "Split it")
+    out += _check_plain_words(deck)
     return out
+
+
+def _check_plain_words(deck: dict) -> list[str]:
+    """Simple words, said one way: the reader may read English as a second
+    language. No crew idioms, no short forms he must decode."""
+    out, said = [], set()
+    for where, text in owner_texts({"deck": deck}):
+        # His words are his; a name is the name he knows; a source is Amazon's.
+        if re.search(r"\.told\[\d+\]\.says$", where) or where.endswith((".source", ".of")):
+            continue
+        low = text.lower()
+        for term, plain in PLAIN_WORDS.items():
+            if (term, where) not in said and _mentions(low, term):
+                said.add((term, where))
+                out.append(f"{where} says \"{term}\": say \"{plain}\", or another short, "
+                           "common word. The owner reads at grade 10, maybe in a second "
+                           "language")
+        for term, (used, plain) in PLAIN_AS_USED.items():
+            if used.search(low):
+                out.append(f"{where} says \"{used.search(low).group(0)}\": say \"{plain}\". "
+                           "One plain word, the same one every time")
+        for short, plain in ABBREVIATIONS.items():
+            if re.search(rf"(?<![A-Za-z]){re.escape(short)}s?(?![A-Za-z])", text):
+                out.append(f"{where} says \"{short}\": spell it out (\"{plain}\"). Only "
+                           "ACoS, TACoS, ROAS, ASIN and FBA are words he uses every day")
+    return out[:12]
 
 
 def _scale_charts(report: dict) -> list[tuple[str, dict]]:
@@ -2513,14 +2904,15 @@ def _playbook_lines(report: dict) -> list[str]:
 # ── the review ──────────────────────────────────────────────────────────────────
 
 CRITERIA = ("R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13",
-            "R14", "R15")
+            "R14", "R15", "R16", "R17")
 CRITERIA_TITLES = {
     "R1": "Knows the business", "R2": "Right yardstick", "R3": "Traceable",
     "R4": "Statistically sound", "R5": "Incremental", "R6": "Sees the demand",
     "R7": "Sees the constraints", "R8": "Executable", "R9": "Honest",
     "R10": "Tells a story", "R11": "Reads the playbook", "R12": "Follows the owner",
     "R13": "Tells him something new", "R14": "Numbers agree",
-    "R15": "Read in five minutes"}
+    "R15": "Read in five minutes", "R16": "Says what to do and why",
+    "R17": "Plain words, every slide earns its place"}
 #: A re-derived number within this of the reported one matches.
 
 
@@ -2755,9 +3147,8 @@ def _contract() -> str:
         '"window": {"start": "YYYY-MM-DD", "end": "YYYY-MM-DD"},',
         ' "answer": {"headline", "top": [1-3 claim ids], "scale": "one line", "worry": '
         '{"owner": <owner_inputs index>, "response", "claims": [...]} (when the owner '
-        'named what worries them most: answer it from the data, or "answered": false '
-        'and no claims if the data cannot tell)},',
-        ' "business": {"portrait", "claims": [...]},',
+        'named a worry: answer it from the data, or "answered": false and no claims)},',
+        ' "business": {"portrait", "claims": [...], "trend"},',
         ' "economics": {"bands": [{"job": "all"|"defend"|"acquire"|"conquest"|"launch", '
         '"today_acos": %, "target_acos": % or [low, high], "basis", "owner" (his own '
         'target)}], "claims": [...], "note"},',
@@ -2769,7 +3160,7 @@ def _contract() -> str:
         '"fields": [Amazon fields used], "script": "analysis/x.py", "note"}], '
         '"test": {"method", "result"} (required at $1,000+/month and for forecasts), '
         '"falsifier", "rows": [{...}], "sample" (waste: skill '
-        'ppc-statistics)}],',
+        'ppc-statistics), "new_buyers", "share", "excludes"}],',
         f' "moves": [{{"id": "M1", "action": {actions}, "entity": {{"type", "name", '
         '"campaign_id", "ad_group_id", "keyword_id", "target_id", "keyword_text", '
         '"match_type", "placement"}, "today", "change_to", "why", "expected_monthly": '
@@ -2785,8 +3176,8 @@ def _contract() -> str:
         'answer the owner gave, binding on every page,',
         ' "deck" (skill ppc-story): {"title", "headline", "accent", "lede", "told", "read", '
         '"upside", "slides": [{"id", "slot", "title", "sub", "exhibit", '
-        '"takeaways", "tier", "claims", "source"}], "plan", "asks", "gaps", "rounds"}. '
-        'One fact, one number; no page prints a gap.',
+        '"takeaways", "tier", "claims", "source", "act", "leads_to"}], "plan", "asks", '
+        '"gaps", "rounds"}. One fact, one number; no page prints a gap.',
         ' An Amazon change carries set, check.metric/op/value and stop as data: the '
         'fields, metrics and values are in skill ppc-execution-plan.',
         ' "playbook": {"strategy": {"primary": <strategy id>|null, "also": [≤2 strategy '
@@ -2798,7 +3189,7 @@ def _contract() -> str:
         f' "tiers": [{{"monthly_usd": {tiers}, "fits_usd", "sales_low", "sales_mid", '
         '"sales_high", "acos", "tacos", "basis": "acos"|"tacos"|"payback", '
         '"forecast_claim": <a tested forecast claim>, "moves": [...], "binding": what stops '
-        'it (required when it does not fill)}] — one per tier,',
+        'it (if it does not fill)}] — one per tier,',
         ' "leave_alone": [{"what", "checked", "claims"}], "not_covered": [{"area", "why", '
         '"would_answer"}], "assumptions": [{"what", "value", "why"}], "owner_inputs": '
         '[{"question", "answer"}], "questions": [{"question", "why"}]}',
@@ -2816,8 +3207,8 @@ def _contract() -> str:
         "for a tactic the data cannot reach; for one it can, add tried (what you asked, "
         "what came back). why, tried, fit_why and the worry response are one line. A "
         "strategy needs a tactic judged in use that serves it; fit is matches or conflicts "
-        "only with a strategy and goal_owner. Tactics (skill ppc-playbook says which "
-        "strategies each serves): " + ", ".join(t.key for t in PB.TACTICS) + ".",
+        "only with a strategy and goal_owner. Tactics (skill ppc-playbook maps each to "
+        "its strategies): " + ", ".join(t.key for t in PB.TACTICS) + ".",
     ])
 
 

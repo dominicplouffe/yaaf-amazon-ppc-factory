@@ -4,7 +4,7 @@
 [plugin]
 id          = "amazon-ppc"
 name        = "Amazon PPC Factory"
-version     = "1.5.2"
+version     = "1.5.3"
 api         = ">=1.0,<2"
 module      = "amazon_ppc:plugin"
 license     = "MIT"

@@ -22,6 +22,14 @@ impression share → click share → cart-add share → purchase share
 | Real query volume, near-zero impressions, zero ad spend | Coverage gap | Add the query (if relevant) |
 | Heavy spend on a query with a low market purchase rate | A browsing query | Bid down or negate |
 
+When click share is fine and purchase share is under 0.7 of it
+(`ppckit.share.gaps` pattern `not_bought`), the deck names the reason he
+loses the sale (page, price, reviews, delivery promise) and acts with a
+listing, price or test move. Put `share: {click, purchase}` (percents) on the
+claim: the gate then refuses a bid, budget or new target on it, because more
+ad money buys more of the same clicks that do not buy. Never call it "buy
+share".
+
 Rank opportunities by **gap × the query's market purchases**: a two-point gap
 on a query with 40,000 monthly purchases beats a twenty-point gap on one with
 200. The capture gap (purchase share − impression share) is a quick screen:
