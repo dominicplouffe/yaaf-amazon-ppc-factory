@@ -50,7 +50,19 @@ def drop_worry(report):
     del report["answer"]["worry"]
     report["directives"].append({"owner": 1, "kind": "note",
                                  "says": "Whether the main campaigns waste money."})
+    _no_worry_to_answer(report)
     return report
+
+
+def _no_worry_to_answer(report):
+    """A slide that only answered the worry sets nothing up once it is gone:
+    it goes to the appendix."""
+    for s in report["deck"]["slides"]:
+        if "worry" in (s.get("leads_to") or []):
+            s["leads_to"] = [r for r in s["leads_to"] if r != "worry"]
+            if not s["leads_to"]:
+                del s["leads_to"]
+                s["appendix"] = True
 
 
 def publish(report, ctx=None):
@@ -134,7 +146,13 @@ def test_a_review_walks_the_deck_slide_by_slide():
     assert isinstance(returned, Accept), returned
     verdict = plugin.check_review(CONNECTED, _review(slides=None), SUBJECT)
     assert isinstance(verdict, Refuse) and "slides is required" in " ".join(verdict.problems)
-    assert {"R14", "R15"} <= set(C.CRITERIA)
+    assert {"R14", "R15", "R16", "R17"} <= set(C.CRITERIA)
+    # What to do with each finding, and plain words, are judged like the rest.
+    crit = json.loads((FIX / "artifacts/accept/ppc-audit-review.json/pass.json").read_text())
+    del crit["criteria"]["R16"]
+    verdict = plugin.check_review(CONNECTED, _review(criteria=crit["criteria"]), SUBJECT)
+    assert isinstance(verdict, Refuse) and "criteria.R16 (Says what to do and why)" in \
+        " ".join(verdict.problems)
 
 
 def test_the_pages_say_draft_until_reviewed_and_the_html_is_the_report():
@@ -287,6 +305,7 @@ def test_the_fit_with_the_owners_goal_needs_the_owners_own_answer():
     report = copy.deepcopy(GOOD)
     report["owner_inputs"] = []  # the owner answered nothing: no goal, no worry
     del report["answer"]["worry"]
+    _no_worry_to_answer(report)
     report["directives"], report["deck"]["told"] = [], []
     _refused(report, "goal_owner is required", "fit is unknown")
     report["playbook"]["strategy"].update(fit="unknown", goal_owner=None)

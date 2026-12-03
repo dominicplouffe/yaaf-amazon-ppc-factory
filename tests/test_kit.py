@@ -236,3 +236,20 @@ def test_market_share_and_where_it_is_not_won():
     assert by["not bought"]["pattern"] == "not_bought"
     assert read["rows"][0]["query"] == "wins when seen"   # the growth leads
     assert read["purchase_share"] == pytest.approx(251 / 4000, abs=1e-4)
+
+
+def test_a_new_buyer_is_priced_on_his_year_not_his_first_order():
+    """The check before anything that wins new buyers is cut: a 90% ACoS on
+    the first order is far less over the orders he places after it."""
+    from amazon_ppc import ppckit as kit
+
+    v = kit.economics.new_buyer_value(900, 1000, 30, 20, 600, repeat_rate=0.41)
+    assert v["share"] == pytest.approx(66.7) and v["cost_per_buyer"] == 45.0
+    assert v["first_acos"] == 90.0 and v["year_acos"] < v["first_acos"]
+    assert v["year_acos"] == pytest.approx(63.5, abs=0.1)
+    # Without repeat data the year is the first order: nothing is assumed.
+    flat = kit.economics.new_buyer_value(900, 1000, 30, 20, 600)
+    assert flat["year_acos"] == flat["first_acos"] and "first order only" in flat["model"]
+    # No new buyers: no cost per buyer, and no division by zero.
+    none = kit.economics.new_buyer_value(900, 1000, 30, 0, 0, repeat_rate=0.41)
+    assert none["share"] == 0 and none["cost_per_buyer"] is None

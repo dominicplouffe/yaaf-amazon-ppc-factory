@@ -25,6 +25,17 @@ A pool is one place the account can absorb more spend, backed by its own data:
 Every pool is capped by inventory: units the stock plus inbound can sell this
 month (`ppc-constraints`).
 
+**Leave out what is not normal spend.** A line the owner called a launch, and
+any campaign under 60 days old, spends on purpose and is not how this account
+answers more money. Fit the curves without them, and list them on the
+forecast claim the tiers name as `excludes` (each launch term as he said it).
+The gate refuses a forecast that does not.
+
+**The line on an ACoS chart is an ACoS target.** His own ACoS target, or an
+economics band's range. A TACoS goal divided by the ad share of sales is an
+account-wide number: it says nothing about where one product or search should
+sit, and the gate refuses a line no target or band holds.
+
 ## 2. Marginal, not average
 
 The next dollar always buys less than the average dollar did. Scaling decisions
@@ -64,7 +75,9 @@ For each tier: how much of it fits; where it goes (pool by pool with dollars);
 expected sales low / mid / high; resulting ACoS and TACoS; new customers bought
 where NTB data exists; what binds first (search volume, stock, efficiency).
 A tier that does not fill says how much does, and what would have to change
-(a listing fix, new products, inventory) to absorb the rest.
+(a listing fix, new products, inventory) to absorb the rest. The numbers add
+up: the moves of a tier spend what it says fits (within 15%), and `binding`
+names the one thing that stops it, in his words.
 
 ## Sources
 

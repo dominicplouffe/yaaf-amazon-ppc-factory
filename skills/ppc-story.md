@@ -105,12 +105,16 @@ chapters. You fill it; you do not design it.
    - `price_position`: his price beside the rivals that win his searches. One
      mention, tier `context`, never in `read`: nobody can measure quality from
      here, so price never proves why a shopper chose.
-6. **Opportunities**: `spend_buckets` (performing, exploring, wasted),
+6. **Opportunities**: `spend_buckets` (selling, testing, not selling),
    `cleanup` (one slide, the obvious fixes), `hero_products` (what his ads sell
    against what they advertise: the doors), `share_opportunity` (searches he
    wins when seen and is rarely seen on, or is absent from), `finding` (one
    insight a slide), `growth_plan`. At least three insight slides among them.
 7. **The plan** (`plan`, 3 steps) and **what we need from you** (`asks`, up to 3).
+8. **Appendix**: background slides marked `appendix: true`, after the plan
+   (section 4f). The owner can stop reading at the plan and miss nothing.
+
+At most 12 slides come before the plan. A deck that needs more is padded.
 
 Every slide is one template:
 
@@ -121,8 +125,14 @@ Every slide is one template:
  "exhibit": {"kind": "bars", "title": "ACoS by campaign", "rows": [...]},
  "takeaways": ["Two cheap campaigns go dark each afternoon.",
                "They miss about $900 of sales a month."],
+ "example": {...},
+ "act": {"do": "Raise the daily budget of the campaign that stops at 2 pm.",
+         "gain": "About $900 more sales a month at 16% ACoS.", "moves": ["M1"]},
  "claims": ["C8"], "source": "Amazon Ads campaign report by hour, Sep 1 to Oct 30"}
 ```
+
+A `context` or `diagnostic` slide in the main deck adds `"leads_to": ["S7"]`
+(section 4f) or `"appendix": true`.
 
 - **title**: the claim, 10 words at most (64 chars). "Ad spend misaligned with
   category revenue", never "Category analysis". Read the titles alone, in
@@ -139,8 +149,9 @@ Every slide is one template:
   "27.8%"), `change` ("+3.7 pts", "flat") and `better` (true or false: it
   colours the change). Words go in `note` ("of all sales"), never in `was`.
   A long list (44 ASINs) is the workbook's, not a slide's.
-- **takeaways**: 1-3 lines of 110 chars, each one thought ending in what it
-  means for the business. Never the title again. The proof and the caveats
+- **takeaways**: 1-3 lines of 110 chars (1-2 on an insight slide, whose `act`
+  says the rest), each one thought ending in what it means for the business.
+  Never the title again, and never a line another slide already says. The proof and the caveats
   live in the full report: a slide is read in ten seconds.
 - **example**: one real case from this account, worked through. Owed on
   every `insight` slide, welcome on any slide whose point is not obvious from
@@ -160,8 +171,13 @@ Every slide is one template:
   typical one, not the most extreme. A hero-product slide shows one ad and
   what its shoppers bought. A waste slide shows one term: its clicks, its
   days, its orders. A "next dollar" slide shows $100 added and what it sold.
+- **act**: on every `insight` slide (section 4e). What we change, and what
+  he gets for it.
 - **source**: the Amazon report and period, in the client's words. Never a
   receipt, a file name or a claim id.
+- **title and body agree.** Every money or percent figure in the title is on
+  the slide: in the chart, a takeaway, the example or the gain. A title that
+  says "$30 first sale" over a chart that shows $20 is refused.
 
 ## 4. The obvious proves we saw it; the insight is why they hire us (`tier`)
 
@@ -240,6 +256,78 @@ Record each in `deck.rounds`: `{"lens": "numbers"|"reader", "by": <seat>,
 record; no page prints it. Then the reviewer's own pass (`ppc-review-rubric`)
 walks every slide again.
 
+## 4e. What we do, and what he gets (`act`)
+
+An insight with no action is trivia. The owner on an earlier deck: the
+slides were insightful, but they did not say what we do with them, or why it
+is good for him. Every `insight` slide ends with `act`:
+
+```json
+"act": {"do": "Take the 50% top-of-search boost off.",
+        "gain": "The same sales for up to 50% less on those clicks.",
+        "moves": ["M2"]}
+```
+
+- `do` (70 chars): the change we make, starting with a verb. Concrete
+  enough that the brand manager can do it on Monday: which campaign, which
+  setting, from what to what lives in the move it names.
+- `gain` (70 chars): what he gets, in a figure: dollars of sales a month,
+  points of ACoS, new buyers. The figure is the proof's own: the gate checks
+  it against the slide's claims and the moves' `expected_monthly`. Say why it
+  is good for *him*, not what the metric does.
+- `moves`: the moves that carry it out. When he must decide first (a target,
+  a trade-off), name the question instead: `"ask": 1`, the index in
+  `deck.asks`.
+- The read cards on the third slide print each lead's gain under its
+  finding. The story he hears first is: what we found, what you get.
+
+Do not repeat `do` in a takeaway. The takeaways say what it means; `act` says
+what we do about it.
+
+## 4f. Every slide earns its place (`leads_to`, `appendix`)
+
+Some slides are there so the deck looks complete. The owner sees through
+them. A `context` or `diagnostic` slide in the main deck names in `leads_to`
+the insight slide or the move it sets up ("Most sales come without an ad" sets
+up "Your best campaigns stop at 2 pm"), or `"worry"` when it answers the
+worry he named; its last takeaway says the link in words. If it sets up
+nothing, mark it `"appendix": true`: it moves after the plan, under
+"Appendix", and still counts as the core slide it is. The cleanup slide and
+the launch slide (he named the launch) need neither.
+
+## 4g. Before any cut: how sales moved, and his ceiling against the data
+
+- **`business.trend`** is always written: `{months, sales_change,
+  spend_change, ad_spend (dollars a month), tacos, claims}`. How sales and ad
+  spend moved comes before any advice.
+- **A drop is explained before anything is cut.** When sales fell 10% or more,
+  `trend.cause` says why, `{kind: ad_spend|share|price|stock|season|listing|
+  market|ads|launch, claims}`: set sales against ad spend, share, price and
+  stock over the same months. The `revenue_trend` slide cites that claim and
+  says it in a takeaway. When sales followed the ad budget down
+  (`ad_spend`), the way back is spend that sells: the upside carries a growth
+  item, not only cuts.
+- **His ceiling against what the data says.** When he gave a TACoS ceiling,
+  sales fell, and TACoS is under the ceiling, he has room he is not using.
+  Do not choose for him. Add an ask with `"tradeoff": true` that sets both
+  paths in front of him, each with its figure: "Stay at 9% TACoS, or spend up
+  to 15% to win sales back?"
+- **Small numbers never lead.** An upside item, or the gain of a slide in
+  `read`, under 1% of a month's ad spend is too small to headline. It goes on
+  the cleanup slide or in the plan.
+- **Shoppers who click and do not buy** are not won with bids. When a claim's
+  `share` shows purchase share under 0.7 of click share (`ppckit.share.gaps`
+  pattern `not_bought`), name the page, price, reviews or delivery problem,
+  and act with a listing, price or test move. A bid, budget or new target on
+  that claim is refused.
+- **A buyer who comes back is judged on his year.** For a replenishment
+  seller, every move that cuts (pause, negative, lower bid, budget or
+  placement) cites a claim with `new_buyers: {share, cost_per_buyer,
+  year_acos}` from `ppckit.economics.new_buyer_value`. Switching off what wins
+  new buyers at a year ACoS inside the acquire band is refused; trim it and
+  watch instead. This holds for video, display and the night hours too: never
+  cut them on the first order's ACoS alone.
+
 ## 5. Missing data changes the story (`gaps`)
 
 No page ever says "not enough data", "n/a", "no data", an error code, or shows
@@ -261,9 +349,26 @@ If it is promising, it is a test in the plan.
 
 ## 6. Sentences
 
+Write like a person who knows the business well and learned English as a
+second language: short, common words, one idea a sentence, the same word for
+the same thing every time. The reader reads at grade 10.
+
 - Grade 10 or under, 20 words a sentence at most, short common words. "The
   extra money did not pay", not "marginal returns deteriorated".
-- His words. If he says ACoS, say ACoS.
+- His words. If he says ACoS, say ACoS. The first time a slide uses ACoS or
+  TACoS, say what it is in plain words once ("ACoS: ad cost per $1 of ad
+  sales").
+- Plain words, not crew words. The gate refuses these and says what to use:
+  leak (money spent with no sale), bucket or pool (group), headroom (room to
+  grow), lever (change), unlock (get), incremental (extra), cannibalize (take
+  sales from), halo (sales of your other products), marginal (the next
+  dollar), optimize (improve), explore (test), "return 37.5%" (ACoS 37.5%,
+  or $Y of sales for each $1), "above the line" (your target), "named moves"
+  (the changes), and idioms like low-hanging fruit or move the needle.
+- Short forms: only ACoS, TACoS, ROAS, ASIN and FBA. Spell out the rest: top
+  of search (not TOS), conversion rate (CVR), click rate (CTR), cost per
+  click (CPC), new buyers (NTB), Sponsored Products (SP). A campaign or
+  product name is his name for it, so `example.of` may keep it.
 - The number beside the claim, rounded for the eye in the deck ("$61k",
   "27%"); the claim keeps the exact figure. One fact, one number, everywhere.
 - Never on a client page: claim or move ids, receipts, file names, the data

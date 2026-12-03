@@ -15,6 +15,8 @@ have predicted this account's own past?
     import ppckit as k
     k.stats.zero_order_probability(clicks=30, cvr=0.10)      # 0.042
     k.economics.lifetime_sales(30, 27, repeat_rate=0.41)       # sales, never profit
+    k.economics.new_buyer_value(spend, sales, orders, ntb_orders, ntb_sales,
+                                repeat_rate=0.41)  # before cutting what wins new buyers
     k.bids.target_bid(order_value=34, cvr=0.15, target_acos=0.28)
     k.forecast.allocate(pools, baseline, window_days=60)
     k.products.halo(rows)            # which advertised products sell their siblings
@@ -31,7 +33,7 @@ import math
 from dataclasses import dataclass
 from types import SimpleNamespace
 
-VERSION = "2026.12.1"
+VERSION = "2026.12.2"
 #: The tiers of extra monthly spend an audit prices, in dollars.
 SCALE_TIERS = (10_000, 25_000, 50_000, 100_000)
 
@@ -223,10 +225,43 @@ def cost_per_new_customer(spend: float, new_to_brand_orders: float) -> float | N
     return spend / new_to_brand_orders if new_to_brand_orders else None
 
 
+def new_buyer_value(spend: float, sales: float, orders: float, new_buyer_orders: float,
+                    new_buyer_sales: float, *, repeat_order_value: float | None = None,
+                    repeat_rate: float | None = None, monthly_churn: float | None = None,
+                    horizon_months: int = 12) -> dict:
+    """What a campaign, target, placement or hour pays for a new buyer, and
+    what that buyer is worth in sales over his first year: the check before
+    anything that wins new buyers is cut on its first order's ACoS.
+
+    `new_buyer_orders` and `new_buyer_sales` come from Amazon's new-to-brand
+    columns for the same rows as `spend`, `sales` and `orders`. Returns:
+
+    share            percent of its orders from buyers new to the brand
+    cost_per_buyer   ad spend per new buyer
+    first_acos       ACoS as Amazon counts it (percent)
+    year_acos        ACoS once a new buyer's repeat orders over the horizon
+                     are counted (percent); equal to first_acos without
+                     repeat data
+    model            how the year was counted, said in the answer"""
+    spend, sales, orders = float(spend), float(sales), float(orders)
+    nbo, nbs = float(new_buyer_orders), float(new_buyer_sales)
+    first = nbs / nbo if nbo else 0.0
+    life = lifetime_sales(first, repeat_order_value if repeat_order_value is not None else first,
+                          repeat_rate=repeat_rate, monthly_churn=monthly_churn,
+                          horizon_months=horizon_months)
+    repeat_sales = nbo * (life["lifetime_sales"] - first)
+    year_sales = sales + repeat_sales
+    return {"share": round(100 * nbo / orders, 1) if orders else None,
+            "cost_per_buyer": round(spend / nbo, 2) if nbo else None,
+            "first_acos": round(100 * spend / sales, 1) if sales else None,
+            "year_acos": round(100 * spend / year_sales, 1) if year_sales else None,
+            "model": life["model"]}
+
+
 economics = SimpleNamespace(
     lifetime_sales=lifetime_sales, lifetime_acos=lifetime_acos,
     first_order_acos_for=first_order_acos_for,
-    cost_per_new_customer=cost_per_new_customer)
+    cost_per_new_customer=cost_per_new_customer, new_buyer_value=new_buyer_value)
 
 
 # ── bids and budgets ────────────────────────────────────────────────────────────

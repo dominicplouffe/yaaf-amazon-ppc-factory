@@ -114,6 +114,18 @@ entirely in sales and ACoS. Two traps:
 `ppckit.economics.lifetime_sales(...)`, `lifetime_acos(...)` and
 `first_order_acos_for(...)` implement these.
 
+**Before any cut, the new-buyer check.** For a seller whose buyers come back,
+the ACoS Amazon shows is the first order's. A campaign, target, placement,
+video ad or hour of the night at 100% ACoS can be the best money in the
+account if it wins new buyers who reorder. Before a move cuts any of them, run
+`ppckit.economics.new_buyer_value(spend, sales, orders, new_buyer_orders,
+new_buyer_sales, repeat_rate=...)` on the same rows and put the answer on the
+claim behind the cut as `new_buyers: {share, cost_per_buyer, year_acos}`.
+Cut only what is poor over the buyer's year; trim and watch, never switch
+off, what wins buyers inside the acquire band. The gate refuses a cut on a
+replenishment seller without it. Without new-to-brand data, the year ACoS is
+the first order's: say what data would change the answer.
+
 ## 4. Targets by job, not one number
 
 Group campaigns by what they are for, then judge each against its own bar:

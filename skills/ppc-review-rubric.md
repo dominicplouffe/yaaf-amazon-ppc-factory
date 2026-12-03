@@ -1,6 +1,6 @@
 ---
 name: ppc-review-rubric
-description: Load when reviewing a draft Amazon PPC audit (reviewer seats). The fifteen-criterion "$60k test" rubric, how to re-derive load-bearing numbers from receipts and scripts, and how to publish ppc-audit-review.json. The audit stays a draft until a review passes.
+description: Load when reviewing a draft Amazon PPC audit (reviewer seats). The seventeen-criterion "$60k test" rubric, how to re-derive load-bearing numbers from receipts and scripts, and how to publish ppc-audit-review.json. The audit stays a draft until a review passes.
 ---
 
 # Reviewing an audit: the $60k test
@@ -20,7 +20,7 @@ is in the top three, the economics page or a scale tier):
 3. Record what you got. A difference over 5% (or over the claim's own stated
    range) fails the claim.
 
-## Grade the fifteen criteria
+## Grade the seventeen criteria
 
 Each is `pass`, `fail` or `n/a` (with why n/a), with a note saying what you
 checked.
@@ -43,6 +43,13 @@ checked.
 | R13 | **Tells him something new** | Read `deck.read` and the finding slides as the owner: would he, or a competent in-house PPC manager, already know it from the console? Fails when fewer than three findings are news, when the obvious is dressed as insight (a high-ACoS campaign, zero-order terms, missing negatives), or when the deck is a vitamin brand's story fitted onto a business that does not work that way |
 | R14 | **Numbers agree** | Walk the deck slide by slide. Fails when a figure on a slide is not its claim's (beyond rounding); one fact shows two numbers anywhere across the slides, the upside, the plan and the cover; parts do not add to their whole; a period is wrong or missing ("two years" over one); a chart puts two measures on one axis; an upside figure is more than its claims prove; anything is called waste without 30 days, 100 clicks and the period before |
 | R15 | **Read in five minutes** | Read it cold, once, as the owner. Fails when the titles alone do not tell the story; two slides make one point; a sentence needs another slide to make sense ("the day-14 read shows how much"); a slide carries more than he can take in ten seconds; a complex finding is told in words alone, with no real case from the account showing it happen (`example`), or its example is the most extreme case dressed as typical; the deck never says what acting on it is worth, or says it without a claim |
+| R16 | **Says what to do and why** | Take each insight slide and ask the owner's two questions: what do we do on Monday, and what do I get? Fails when an insight's `act.do` is vague ("look at bids") or is not what its moves do; its `gain` is not good for *him* (a metric moved, not sales, buyers or cost); a cut on a repeat-buyer business rests on the first order's ACoS with no new-buyer check; a sales drop is met with cuts before the deck says why it dropped; his TACoS ceiling has room while sales fall and the deck chose for him instead of setting both paths in front of him; shoppers who click and do not buy are answered with bids |
+| R17 | **Plain words, every slide earns its place** | Read it as a smart owner who reads at grade 10, in his second language. Fails when a word needs a dictionary or a PPC course (leak, bucket, headroom, halo, incremental, TOS, CVR) or one thing is called by two names; a slide title says something its chart, takeaways and example do not show; a background slide sets up no finding and no move and is not in the appendix; a slide is there to look complete; a small number is dressed up as a headline |
+
+For R16, read only the "What we do" and "What you get" lines, slide by
+slide, then open the moves they name: a brand manager must be able to do each
+one on Monday. For R17, read the titles, then each slide's body: the title
+says what the body shows, or the slide is returned.
 
 For R14, record what you traced in `slides`: one entry per slide of the
 deck, `ok` or `fix`, with a note naming the figures and their claims. The
@@ -95,5 +102,5 @@ once your reading agrees. `plugin_describe` shows this shape too.
 The platform refuses a review of a version that is not the latest audit, a
 review by a seat that published that audit's exact content, a `pass` that
 skips a load-bearing claim, and a `pass` whose number is more than 5% from the
-audit's own. Then it checks the rubric: all fifteen criteria judged, every slide checked, and no `pass`
+audit's own. Then it checks the rubric: all seventeen criteria judged, every slide checked, and no `pass`
 with a failed one.
